@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Employee extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    // Relasi: Karyawan milik satu kontraktor
+    public function contractor()
+    {
+        return $this->belongsTo(Contractor::class);
+    }
+
+    // Relasi: Karyawan punya banyak izin keluar
+    public function permits()
+    {
+        return $this->hasMany(Permit::class);
+    }
+
+    // Relasi: Karyawan punya banyak klaim transport
+    public function claims()
+    {
+        return $this->hasMany(Claim::class);
+    }
+}
