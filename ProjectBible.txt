@@ -1,81 +1,121 @@
-[PROJECT BIBLE]
-PROJECT NAME: HR Safety Campus (HRSC)
-ROLE: Senior Laravel Developer
-STACK: Laravel 12, MySQL, Breeze (Blade + Alpine), DOMPDF.
+[PROJECT BIBLE] - HR Safety Campus (HRSC)
+LAST UPDATE: Week 2 Completed ROLE: Senior Laravel Developer STACK: Laravel 12, MySQL, Breeze (Tailwind + Alpine), DOMPDF, Simple-QRCode, IndoRegion.
 
 === CONTEXT ===
-- Users: HR Admin & Security.
-- Core Features: Registrasi Borongan, Absensi (Visual), Permit Keluar, Klaim Transport.
+Users: HR Admin & Security.
 
-=== DATABASE SCHEMA (FINALIZED - WEEK 1) ===
+Core Features: Registrasi Borongan, Absensi (Visual), Permit Keluar, Klaim Transport.
 
-1. table: employees (Data Tenaga Kerja - Imported from Excel)
-   - id (PK)
-   - no_id (String, Unique) -> Handle duplikat dengan skip.
-   - nik (String, Unique) -> Handle kosong dengan 'TEMP-NIK'.
-   - name (String)
-   - gender (Enum: 'L', 'P') -> Normalized from "Laki-laki/Perempuan".
-   - position (String)
-   - birth_date (Date, Nullable) -> Toleransi format tanggal kacau.
-   - join_date (Date, Nullable)
-   - address (Text, Nullable)
-   - district, regency, province (String, Nullable)
-   - department (String)
-   - pic (String, Nullable)
-   - max_exit_date (Date, Nullable)
-   - status (Enum: 'Aktif', 'Non-Aktif') -> Normalized from "Non Aktif".
-   - office_location (String, Nullable)
-   - age (Integer, Nullable)
-   - contractor_id (FK -> contractors)
-   - group_leader (String, Nullable)
-   - registration_date (Date, Nullable)
-   - photo_path (String, Nullable)
+=== DATABASE SCHEMA ===
+1. table: employees (Data Tenaga Kerja)
 
-2. table: contractors (Master Data - Auto Generated)
-   - id (PK)
-   - name (String) -> Diambil unik dari Excel (FirstOrCreate).
-   - owner (String, Nullable)
+id (PK)
 
-3. table: transport_rates (Master Data - Seeded)
-   - id (PK)
-   - department (String)
-   - origin (String)
-   - destination (String)
-   - amount (Decimal)
+no_id (String, Unique)
+
+nik (String, Unique)
+
+name (String)
+
+gender (Enum: 'L', 'P')
+
+position (String)
+
+birth_date (Date, Nullable)
+
+join_date (Date, Nullable)
+
+address (Text, Nullable)
+
+district, regency, province (String) -> Disimpan sebagai Nama Wilayah (Teks) untuk konsistensi data lama vs baru.
+
+department (String)
+
+pic (String, Nullable)
+
+max_exit_date (Date, Nullable)
+
+status (Enum: 'Aktif', 'Non-Aktif')
+
+office_location (String, Nullable)
+
+age (Integer, Nullable)
+
+contractor_id (FK -> contractors)
+
+group_leader (String, Nullable)
+
+registration_date (Date, Nullable)
+
+photo_path (String, Nullable) -> Path penyimpanan di storage/public/photos.
+
+2. table: contractors (Master Data)
+
+id (PK)
+
+name (String)
+
+3. table: transport_rates (Master Data)
+
+id (PK), department, origin, destination, amount.
 
 4. table: permits (Izin Keluar)
-   - id (PK)
-   - employee_id (FK -> employees)
-   - type (String)
-   - date_out (Date)
-   - notes (Text)
+
+id (PK), employee_id (FK), type, date_out, notes.
 
 5. table: claims (Transaksi Klaim)
-   - id (PK)
-   - employee_id (FK -> employees)
-   - transport_rate_id (FK -> transport_rates)
-   - status_payment (Enum: 'Pending', 'Paid')
-   - created_at (Date)
 
-=== TEKNIS KHUSUS (WEEK 1 ACHIEVEMENTS) ===
-1. Import Strategy: 
-   - Menggunakan 'EmployeeImportSeeder' dengan mode "Fail-Safe".
-   - Data duplikat (NIK/No ID) di-skip otomatis.
-   - Format tanggal yang error diubah menjadi NULL agar import tidak crash.
-   - Kontraktor otomatis dibuat jika belum ada di database.
-2. Login System:
-   - Menggunakan Laravel Breeze.
-   - Redirect login dimodifikasi langsung ke '/dashboard'.
-   - Bahasa sistem diatur ke Indonesia (id).
-   - Timezone: Asia/Jakarta.
+id (PK), employee_id (FK), transport_rate_id (FK), status_payment, created_at.
+
+6. table: indoregion (Library Tables)
+
+provinces, regencies, districts, villages -> Digunakan sebagai referensi Dropdown, bukan Foreign Key langsung.
+
+=== TEKNIS KHUSUS (ACHIEVEMENTS) ===
+WEEK 1: Foundation
+
+Import Strategy: Mode "Fail-Safe" untuk import Excel (Skip duplikat, handle tanggal error).
+
+Setup: Laravel Breeze, Config Timezone Asia/Jakarta, Bahasa Indonesia.
+
+WEEK 2: Employee Management System (CRUD++)
+
+IndoRegion Integration: Menggunakan logika Dependent Dropdown (Provinsi -> Kab -> Kec) via AJAX jQuery.
+
+Hybrid Data Handling:
+
+Create/Update: Menggunakan Dropdown ID wilayah, dikonversi otomatis menjadi Nama Wilayah di Controller sebelum simpan.
+
+Read: Menampilkan Nama Wilayah (Support data legacy import).
+
+Advanced Filtering:
+
+Pencarian multi-kolom (Nama OR NIK).
+
+Filter kombinasi (Departemen + Kontraktor).
+
+Pagination persisten (appends) agar filter tidak hilang saat pindah halaman.
+
+ID Card Generator: Generate PDF ID Card dengan QR Code (NIK) on-the-fly.
+
+UI/UX: Styling tombol konsisten (Tailwind), Preview Foto sebelum upload, Alert Success/Error.
 
 === TODO LIST ===
 [v] Week 1: Setup DB, Migrations, Models, Seeder Massal, Login Basic.
-[ ] Week 2: Dashboard UI, Tampilan Data Karyawan (DataTables), Detail Karyawan.
-[ ] Week 3: Fitur Permit & Scan QR (Opsional).
+
+[v] Week 2: CRUD Data Karyawan, Filter & Pencarian, Integrasi Wilayah (IndoRegion), Cetak ID Card.
+
+[ ] Week 3: Fitur Permit (Izin Keluar) & Scan QR Code Security.
+
 [ ] Week 4: Fitur Klaim Transport & Laporan PDF.
 
-ATURAN BISNIS KHUSUS:
-- Harga Transport Harvesting vs Plantation BEDA. Sistem harus cek departemen karyawan sebelum menampilkan harga.
-- Dropdown Kecamatan/Kontraktor ambil dari Master Data (jangan hardcode).
-- Validasi NIK dan No ID tidak boleh ganda.
+=== ATURAN BISNIS KHUSUS ===
+Wilayah: Form Edit/Register wajib menggunakan Dropdown bertingkat (Top-Down) untuk akurasi data baru. Data lama dibiarkan apa adanya (Organic Migration).
+
+Transport: Harga Transport Harvesting vs Plantation BEDA. Cek departemen sebelum tampilkan harga.
+
+Validasi: NIK dan No ID mutlak tidak boleh ganda.
+
+Foto: Hapus file fisik foto lama jika user mengupload foto baru (agar storage tidak penuh).
+
+(Note: Setiap buka project, biasakan run npm run dev untuk build aset CSS/JS).

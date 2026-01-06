@@ -9,8 +9,8 @@ class Employee extends Model
 {
     use HasFactory;
 
-    protected $guarded = [];
-
+    protected $guarded = ['id'];
+    
     // Relasi: Karyawan milik satu kontraktor
     public function contractor()
     {
