@@ -2,16 +2,18 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IndoRegionController;
+use App\Http\Controllers\PermitController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -19,13 +21,26 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';
 
+// === GROUP FITUR UTAMA (Hanya User Login) ===
 Route::middleware(['auth', 'verified'])->group(function () {
+    // 1. Data Pegawai
     Route::resource('employees', EmployeeController::class);
+
+    // 2. Cetak Kartu Pegawai
+    Route::post('/employees/print-batch', [EmployeeController::class, 'printBatchIdCard'])->name('employees.printBatch');
+
+    // 3. Permit System (Week 3)
+    Route::get('/permits/scan', [PermitController::class, 'create'])->name('permits.create');
+    Route::post('/permits/check-employee', [PermitController::class, 'checkEmployee'])->name('permits.check');
+    Route::post('/permits', [PermitController::class, 'store'])->name('permits.store');
+
+    //4. Route Cetak Surat (PENTING: Pakai {reference})
+    Route::get('/permits/{reference}/print', [PermitController::class, 'print'])->name('permits.print');
 });
 
+// Route Umum / Helper
 Route::get('/employees/{id}/id-card', [EmployeeController::class, 'printIdCard'])->name('employees.printIdCard');
-
 Route::post('/get-kabupaten', [IndoRegionController::class, 'getRegencies'])->name('get.kabupaten');
 Route::post('/get-kecamatan', [IndoRegionController::class, 'getDistricts'])->name('get.kecamatan');

@@ -34,20 +34,20 @@ class EmployeeImportSeeder extends Seeder
 
         try {
             while (($data = fgetcsv($file, 2000, ",")) !== FALSE) {
-                
+
                 // 1. SIAPKAN DATA KUNCI (NO ID & NIK)
                 $noIdRaw = trim($data[1]);
                 $nikRaw  = trim($data[2]);
 
                 // Handle jika kosong (kasih kode sementara biar tidak error)
-                $noId = empty($noIdRaw) ? 'TEMP-ID-' . $rowIndex . '-' . rand(100,99) : $noIdRaw;
-                $nik  = empty($nikRaw)  ? 'TEMP-NIK-' . $rowIndex . '-' . rand(100,99) : $nikRaw;
+                $noId = empty($noIdRaw) ? 'TEMP-ID-' . $rowIndex . '-' . rand(100, 99) : $noIdRaw;
+                $nik  = empty($nikRaw)  ? 'TEMP-NIK-' . $rowIndex . '-' . rand(100, 99) : $nikRaw;
 
                 // 2. CEK DUPLIKAT (LOGIKA BARU ANTI-GAGAL)
                 // Cek apakah NIK atau No ID ini SUDAH ADA di database?
                 $exists = Employee::where('nik', $nik)
-                            ->orWhere('no_id', $noId)
-                            ->exists();
+                    ->orWhere('no_id', $noId)
+                    ->exists();
 
                 if ($exists) {
                     // Jika sudah ada, SKIP baris ini. Jangan paksa masuk.
@@ -58,27 +58,27 @@ class EmployeeImportSeeder extends Seeder
                 }
 
                 // 3. PROSES KONTRAKTOR
-                $contractorName = $data[18] ?? 'Tanpa Nama'; 
+                $contractorName = $data[18] ?? 'Tanpa Nama';
                 $contractor = Contractor::firstOrCreate(
-                    ['name' => $contractorName], 
-                    ['owner' => '-'] 
+                    ['name' => $contractorName],
+                    ['owner' => '-']
                 );
 
                 // 4. INSERT DATA BARU
                 try {
                     Employee::create([
                         'no_id'         => $noId,
-                        'nik'           => $nik, 
+                        'nik'           => $nik,
                         'name'          => $data[3] ?? 'Tanpa Nama',
                         'gender'        => $this->normalizeGender($data[4]),
                         'position'      => $data[5] ?? '-',
-                        'birth_date'    => $this->formatDate($data[6]), 
-                        'join_date'     => $this->formatDate($data[7]), 
+                        'birth_date'    => $this->formatDate($data[6]),
+                        'join_date'     => $this->formatDate($data[7]),
                         'address'       => $data[8] ?? null,
                         'district'      => $data[9] ?? null,
                         'regency'       => $data[10] ?? null,
                         'province'      => $data[11] ?? null,
-                        'department'    => $data[12] ?? 'Umum', 
+                        'department'    => $data[12] ?? 'Umum',
                         'pic'           => $data[13] ?? null,
                         'max_exit_date' => $this->formatDate($data[14]),
                         'status'        => $this->normalizeStatus($data[15] ?? 'Aktif'),
@@ -98,12 +98,11 @@ class EmployeeImportSeeder extends Seeder
             }
 
             fclose($file);
-            
+
             // Laporan Akhir
             $this->command->info("SELESAI!");
             $this->command->info("Berhasil Import: $successCount data");
             $this->command->warn("Duplikat di-Skip: $skipCount data");
-
         } catch (\Exception $e) {
             $this->command->error('FATAL ERROR: ' . $e->getMessage());
         }
@@ -120,17 +119,17 @@ class EmployeeImportSeeder extends Seeder
             }
             return $date->format('Y-m-d');
         } catch (\Exception $e) {
-            return null; 
+            return null;
         }
     }
 
     private function normalizeGender($value)
     {
-        if (empty($value)) return 'L'; 
+        if (empty($value)) return 'L';
         $firstChar = strtoupper(substr($value, 0, 1));
         if ($firstChar === 'L' || $firstChar === 'M') return 'L';
         if ($firstChar === 'P' || $firstChar === 'F') return 'P';
-        return 'L'; 
+        return 'L';
     }
 
     private function normalizeStatus($value)

@@ -22,8 +22,8 @@ class StoreEmployeeRequest extends FormRequest
             'department' => 'required|string',
             'contractor_id' => 'required|exists:contractors,id',
             // Validasi Foto: Wajib, tipe gambar, max 2MB
-            'photo' => 'required|image|mimes:jpg,png,jpeg|max:2048', 
-            
+            'photo' => 'required|image|mimes:jpg,png,jpeg|max:2048',
+
             // Field nullable lainnya sesuai skema
             'birth_date' => 'nullable|date',
             'join_date' => 'nullable|date',
@@ -34,7 +34,7 @@ class StoreEmployeeRequest extends FormRequest
             'status' => 'required|in:Aktif,Non-Aktif',
         ];
     }
-    
+
     public function messages()
     {
         return [

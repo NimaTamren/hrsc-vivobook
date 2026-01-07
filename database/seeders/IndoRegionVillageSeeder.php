@@ -28,7 +28,7 @@ class IndoRegionVillageSeeder extends Seeder
         $villages = RawDataGetter::getVillages();
 
         // Insert Data with Chunk
-        DB::transaction(function() use($villages) {
+        DB::transaction(function () use ($villages) {
             $collection = collect($villages);
             $parts = $collection->chunk(1000);
             foreach ($parts as $subset) {

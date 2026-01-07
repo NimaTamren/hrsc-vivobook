@@ -1,183 +1,176 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>ID Card Employee</title>
+    <title>ID Card Pegawai</title>
     <style>
-        /* 1. SETUP KERTAS & FONT */
-        @page { margin: 0px; }
-        body {
-            margin: 0px;
-            padding: 0px;
-            width: 242.65pt;   /* Lebar Kertas Fixed */
-            height: 153.07pt;  /* Tinggi Kertas Fixed */
-            font-family: Arial, Helvetica, sans-serif;
-            overflow: hidden;
+        /* --- 1. SETUP KERTAS (JANGAN DIUBAH) --- */
+        @page { 
+            margin: 0mm; 
+            size: 85.6mm 53.98mm; /* Ukuran CR-80 */
         }
-
-        /* 2. BACKGROUND IMAGE*/
-        .bg-image {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1; /* Taruh paling belakang */
-        }
-
-        /* 3. CLASS PEMBANTU */
-        .absolute { position: absolute; }
-        .bold { font-weight: bold; }
-        .white { color: #000000; }
-        .black { color: #000000; }
         
-        /* =========================================
-           AREA SETTING (EDIT DISINI) 
-           ========================================= */
-
-        /* A. FOTO (Kiri) */
-        .photo-area {
-            top: 54px;       /* Jarak dari ATAS */
-            left: 19px;      /* Jarak dari KIRI */
-            width: 56px;     /* Lebar Foto */
-            height: 74px;    /* Tinggi Foto */
-            background: #000000;
-            padding: 2px;
-            border-radius: 2px;
+        body { 
+            margin: 0px; 
+            padding: 0px; 
+            font-family: Arial, sans-serif; 
+        }
+        
+        /* --- 2. BACKGROUND UTAMA --- */
+        .card-container {
+            width: 85.6mm;
+            height: 53.98mm;
+            position: relative;
+            
+            /* Memanggil File Background Anda */
+            background-image: url('{{ public_path("img/card_bg.png") }}');
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            
+            /* PENTING: Agar tidak ada halaman kosong hantu */
+            overflow: hidden; 
         }
 
-        /* B. TANGGAL BERLAKU (Di bawah foto) */
-        .expiry-area {
-            top: 132px;      /* Jarak dari ATAS */
-            left: 17px;      /* Jarak dari KIRI */
-            width: 56px;
+        /* --- 3. JUDUL (POSISI TENGAH ATAS) --- */
+        .title {
+            position: absolute;
+            width: 100%;          /* Lebar penuh agar bisa text-align center */
             text-align: center;
-            font-size: 5px;
-            line-height: 1.2;
-        }
+            
+            /* Ganti angka 'top' untuk naik/turun */
+            top: 15px;            
+            left: 50px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #000;          /* Warna Hitam */
+            text-transform: uppercase;
 
-        /* C. QR CODE */
-        .qr-area {
-            top: 158px;      /* Jarak dari ATAS */
-            left: 28px;      /* Jarak dari KIRI */
-        }
-
-        /* D. JUDUL "ID CARD PEKERJA" */
-        .header-area {
-            top: 15px;       /* Jarak dari ATAS */
-            left: 130px;     /* Jarak dari KIRI (Geser ke kanan biar ga nabrak kuning) */
-            width: 155px;    /* Lebar area judul */
-            border-bottom: 1px solid rgb(0, 0, 0);
+            /*UNDERLINE*/
+            border-bottom: 2px solid #000;
             padding-bottom: 2px;
         }
-        .header-text {
-            font-size: 16px; /* Ukuran Huruf Judul */
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+
+        /* --- 4. FOTO (POSISI KIRI / KUNING) --- */
+        .photo-box {
+            position: absolute;
+            
+            /* Atur Posisi Foto */
+            top: 60px;    /* Jarak dari atas */
+            left: 25px;   /* Jarak dari kiri */
+            
+            /* Ukuran Foto */
+            width: 65px;  
+            height: 80px; 
+            
+            background: #fff;
+            border: 1px solid #ccc;
+            object-fit: cover;
         }
 
-        /* E. DATA DIRI (NIK, Nama, dll) */
+        /* --- 5. TANGGAL BERLAKU (DI BAWAH FOTO) --- */
+        .validity {
+            position: absolute;
+            top: 145px;   /* Di bawah foto */
+            left: 20px;   /* Sejajar area kuning */
+            width: 80px;
+            text-align: center;
+            font-size: 7px;
+            font-weight: bold;
+        }
+
+        /* --- 6. DATA DIRI (POSISI TENGAH-KANAN / HIJAU) --- */
         .data-area {
-            top: 44px;       /* Jarak dari ATAS (Di bawah judul) */
-            left: 130px;     /* Jarak dari KIRI (Harus sama dgn Judul biar lurus) */
-            width: 110px;    /* Lebar area teks */
+            position: absolute;
+            
+            /* Posisi area teks */
+            top: 40px;        /* Jarak dari atas */
+            left: 135px;      /* Jarak dari kiri (melewati lengkungan kuning) */
+            
+            width: 200px;
+            color: #000;      /* Warna Teks */
+            font-size: 7.5px;   /* Ukuran Huruf Data */
+            font-weight: bold;
+            line-height: 1.3; /* Jarak antar baris */
         }
-        
-        /* Settingan Tabel Data */
-        table { width: 100%; }
-        td { 
-            vertical-align: top; 
-            padding-bottom: 6px; /* Jarak antar baris data */
-        }
-        
-        .font-data { font-size: 8px; }      /* Ukuran Huruf Data */
-        .label-width { width: 38px; }       /* Lebar kolom "Nama", "NIK" */
-        .sep-width { width: 4px; }          /* Lebar kolom titik dua ":" */
-        .text-label { color: #000000; }     /* Warna Label (Hijau Muda) */
 
-        /* F. FOOTER EMERGENCY */
-        .footer-area {
-            bottom: 6px;     /* Jarak dari BAWAH */
-            right: 15px;
-            width: 150px;
+        .row { margin-bottom: 2px; }
+        
+        /* Lebar label (NIK, Nama, dll) agar titik dua sejajar */
+        .label {
+            display: inline-block;
+            width: 60px; 
+        }
+
+        /* --- 7. EMERGENCY CALL (KANAN BAWAH) --- */
+        .emergency {
+            position: absolute;
+            
+            bottom: 10px;     /* Jarak dari bawah */
+            right: 10px;      /* Jarak dari kanan */
+            
             text-align: right;
-            font-size: 6px;  /* Ukuran Huruf Kecil */
-            line-height: 1.1;
+            font-size: 6px;   /* Huruf kecil */
+            font-weight: bold;
+            color: #000;
         }
 
+        /* Pemutus Halaman */
+        .page-break { page-break-after: always; }
     </style>
 </head>
 <body>
+    @foreach($employees as $employee)
+        <div class="card-container">
+            
+            <div class="title">ID Card Pekerja</div>
 
-    <img src="{{ public_path('img/card_bg.png') }}" class="bg-image">
+            @if($employee->photo_path)
+                <img src="{{ public_path('storage/' . $employee->photo_path) }}" class="photo-box">
+            @else
+                <div class="photo-box" style="display:flex; align-items:center; justify-content:center; font-size:8px;">No Photo</div>
+            @endif
 
-    <div class="absolute photo-area">
-        @if($employee->photo_path)
-            <img src="{{ public_path('storage/' . $employee->photo_path) }}" style="width:100%; height:100%; object-fit:cover;">
-        @else
-            <div style="background:#ccc; width:100%; height:100%;"></div>
-        @endif
-    </div>
+            <div class="validity">
+                Berlaku sampai<br>
+                {{ \Carbon\Carbon::parse($employee->registration_date)->addYears(1)->format('d-M-y') }}
+            </div>
 
-    <div class="absolute expiry-area bold black">
-        Berlaku s/d<br>
-        <span style="font-size: 6px;">
-            {{ $employee->max_exit_date ? \Carbon\Carbon::parse($employee->max_exit_date)->format('d-M-y') : '-' }}
-        </span>
-    </div>
+            <div class="data-area">
+                <div class="row">
+                    <span class="label">NAMA</span> : {{ strtoupper(Str::limit($employee->name, 20)) }}
+                </div>
+                <div class="row">
+                    <span class="label">NIK</span> : {{ $employee->nik }}
+                </div>
+                <div class="row">
+                    <span class="label">Tgl. Lahir</span> : {{ $employee->birth_date ? \Carbon\Carbon::parse($employee->birth_date)->format('d-M-Y') : '-' }}
+                </div>
+                <div class="row">
+                    <span class="label">Alamat</span> : {{ Str::limit($employee->address, 20) }}
+                </div>
+                <div class="row">
+                    <span class="label">Kab/Kota</span> : {{ $employee->regency ?? '-' }}
+                </div>
+                <div class="row">
+                    <span class="label">Provinsi</span> : {{ $employee->province ?? '-' }}
+                </div>
+                <div class="row">
+                    <span class="label">Kontraktor</span> : {{ $employee->contractor ? Str::limit($employee->contractor->name, 18) : '-' }}
+                </div>
+                <div class="row">
+                    <span class="label">Departemen</span> : {{ $employee->department ?? '-' }}
+                </div>
+            </div>
 
-    <div class="absolute qr-area">
-         <img src="data:image/svg+xml;base64, {{ $qrCode }}" width="32">
-    </div>
+            <div class="emergency">
+                No. Darurat:<br>
+                0852-6703-3526 (HRD)<br>
+                0813-7327-3309 (HR Safety Campus)
+            </div>
 
-    <div class="absolute header-area white">
-        <div class="header-text bold">ID CARD PEKERJA</div>
-    </div>
+        </div>
 
-    <div class="absolute data-area white font-data bold">
-        <table border="0" cellspacing="0" cellpadding="0">
-            <tr>
-                <td class="label-width text-label">NIK</td>
-                <td class="sep-width">:</td>
-                <td>{{ $employee->nik }}</td>
-            </tr>
-            <tr>
-                <td class="text-label">Nama</td>
-                <td>:</td>
-                <td>{{ strtoupper($employee->name) }}</td>
-            </tr>
-            <tr>
-                <td class="text-label">Tgl Lahir</td>
-                <td>:</td>
-                <td>{{ $employee->birth_date ? \Carbon\Carbon::parse($employee->birth_date)->format('d-M-Y') : '-' }}</td>
-            </tr>
-            <tr>
-                <td class="text-label">Alamat</td>
-                <td>:</td>
-                <td>{{ $employee->address }}</td>
-            </tr>
-            <tr>
-                <td class="text-label">Kab/Kota</td>
-                <td>:</td>
-                <td>{{ strtoupper($employee->regency) }}</td>
-            </tr>
-            <tr>
-                <td class="text-label">Kontraktor</td>
-                <td>:</td>
-                <td>{{ strtoupper($employee->contractor->name ?? '-') }}</td>
-            </tr>
-             <tr>
-                <td class="text-label">Dept.</td>
-                <td>:</td>
-                <td>{{ $employee->department ?? '-' }}</td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="absolute footer-area white">
-        <b>No. Darurat:</b><br>
-        0852-6703-3526 (HRD)<br>
-        0813-7327-3309 (HR-Safety Campus)
-    </div>
-
+        {{-- Page Break Logic --}}
+        @if(!$loop->last)<div class="page-break"></div>@endif
+    @endforeach
 </body>
 </html>

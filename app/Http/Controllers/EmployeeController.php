@@ -23,9 +23,9 @@ class EmployeeController extends Controller
         //Logika Pencarian (Search Box: Nama atau NIK)
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', '%' . $search . '%')
-                  ->orWhere('nik', 'LIKE', '%' . $search . '%');
+                    ->orWhere('nik', 'LIKE', '%' . $search . '%');
             });
         }
 
@@ -44,10 +44,10 @@ class EmployeeController extends Controller
 
         //Ambil Data Departemen (Untuk isi Dropdown Filter)
         $departments = Employee::whereNotNull('department')
-                        ->where('department', '!=', '')
-                        ->distinct()
-                        ->orderBy('department')
-                        ->pluck('department');
+            ->where('department', '!=', '')
+            ->distinct()
+            ->orderBy('department')
+            ->pluck('department');
 
         //Ambil Data Kontraktor
         $contractors = Contractor::orderBy('name')->get();
@@ -72,10 +72,11 @@ class EmployeeController extends Controller
         // 5. AMBIL PROVINSI (Untuk IndoRegion)
         $provinces = Province::all();
 
+        $latestEmployees = Employee::with('contractor')->latest()->take(50)->get();
 
         return view('employees.create', compact(
-            'contractors', 
-            'positions', 
+            'contractors',
+            'positions',
             'pics',
             'groupLeaders',
             'provinces'
@@ -92,7 +93,7 @@ class EmployeeController extends Controller
         ]);
 
         // 2. Ambil semua inputan
-        $data = $request->all(); 
+        $data = $request->all();
 
         // --- LOGIKA INDOREGION: Konversi ID ke Nama ---
         $namaProvinsi  = Province::find($request->province_id)->name ?? null;
@@ -111,7 +112,7 @@ class EmployeeController extends Controller
 
         // 3. Set Data Default
         $data['registration_date'] = now();
-        $data['status'] = 'Aktif'; 
+        $data['status'] = 'Aktif';
 
         // Hitung Umur Otomatis
         if ($request->birth_date) {
@@ -120,7 +121,7 @@ class EmployeeController extends Controller
 
         // Hitung Tanggal Keluar Otomatis
         if ($request->join_date && empty($request->max_exit_date)) {
-             $data['max_exit_date'] = Carbon::parse($request->join_date)->addMonths(6);
+            $data['max_exit_date'] = Carbon::parse($request->join_date)->addMonths(6);
         }
 
         // 4. Handle Upload Foto
@@ -141,51 +142,78 @@ class EmployeeController extends Controller
     public function edit($id)
     {
         $employee = Employee::findOrFail($id);
-        
+
         // Data Master
         $provinces = Province::all();
         $contractors = Contractor::all();
-        
+
         // Cari Data Wilayah Saat Ini (Untuk Pre-selected Dropdown)
         $currentProvince = Province::where('name', $employee->province)->first();
         $currentRegency  = Regency::where('name', $employee->regency)->first();
         $currentDistrict = District::where('name', $employee->district)->first();
 
         return view('employees.edit', compact(
-            'employee', 
-            'provinces', 
+            'employee',
+            'provinces',
             'contractors',
-            'currentProvince', 
-            'currentRegency', 
+            'currentProvince',
+            'currentRegency',
             'currentDistrict'
         ));
     }
 
+    // 1. FUNGSI CETAK SATUAN (Dari Tombol Aksi di Tabel)
     public function printIdCard($id)
     {
         $employee = Employee::findOrFail($id);
-        $qrCode = base64_encode(QrCode::format('svg')->size(100)->generate($employee->nik));
 
-        $pdf = Pdf::loadView('employees.id_card_pdf', [
-            'employee' => $employee,
-            'qrCode' => $qrCode
-        ]);
+        // Generate QR Code & Masukkan ke dalam object employee
+        $employee->qr_code = base64_encode(QrCode::format('svg')->size(100)->generate($employee->nik));
 
-        $pdf->setPaper([0, 0, 242.65, 153.07], 'portrait'); 
+        // Trik: Bungkus 1 data ini ke dalam Collection (List) agar formatnya sama dengan Batch
+        $employees = collect([$employee]);
+
+        // Panggil View yang SAMA
+        $pdf = Pdf::loadView('employees.id_card_pdf', compact('employees'));
+        $pdf->setPaper([0, 0, 242.65, 153.07], 'portrait');
 
         return $pdf->stream('ID-Card-' . $employee->nik . '.pdf');
+    }
+
+    //FUNGSI CETAK BANYAK (Dari Checkbox)
+    public function printBatchIdCard(Request $request)
+    {
+        $request->validate([
+            'employee_ids' => 'required|array',
+            'employee_ids.*' => 'exists:employees,id',
+        ]);
+
+        // Gunakan whereIn untuk mengambil HANYA ID yang dicentang
+        $employees = Employee::whereIn('id', $request->employee_ids)->get();
+
+        foreach ($employees as $emp) {
+            $emp->qr_code = base64_encode(QrCode::format('svg')->size(100)->generate($emp->nik));
+        }
+
+        // Panggil view yang baru kita revisi di atas
+        $pdf = Pdf::loadView('employees.id_card_pdf', compact('employees'));
+
+        // Ukuran Kertas CR-80 (Harus sama persis dengan CSS @page)
+        $pdf->setPaper([0, 0, 242.65, 153.07], 'portrait');
+
+        return $pdf->stream('Batch-ID-Cards.pdf');
     }
 
     //FUNGSI MEMPROSES UPDATE DATA
     public function update(Request $request, $id)
     {
         $employee = Employee::findOrFail($id);
-        
+
         // Validasi Input
         $request->validate([
             'nik' => 'required|numeric',
             'name' => 'required|string|max:255',
-            'gender'=> 'required|in:L,P',
+            'gender' => 'required|in:L,P',
             'province_id' => 'required',
             'regency_id' => 'required',
             'district_id' => 'required',
@@ -210,7 +238,7 @@ class EmployeeController extends Controller
         if ($request->birth_date) {
             $data['age'] = Carbon::parse($request->birth_date)->age;
         }
-        
+
         // Proses Upload Foto
         if ($request->hasFile('photo')) {
             if ($employee->photo_path && Storage::disk('public')->exists($employee->photo_path)) {
@@ -234,7 +262,7 @@ class EmployeeController extends Controller
     public function destroy($id)
     {
         $employee = Employee::findOrFail($id);
-        
+
         // Hapus foto jika ada
         if ($employee->photo_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($employee->photo_path)) {
             \Illuminate\Support\Facades\Storage::disk('public')->delete($employee->photo_path);

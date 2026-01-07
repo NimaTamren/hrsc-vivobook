@@ -1,121 +1,120 @@
-[PROJECT BIBLE] - HR Safety Campus (HRSC)
-LAST UPDATE: Week 2 Completed ROLE: Senior Laravel Developer STACK: Laravel 12, MySQL, Breeze (Tailwind + Alpine), DOMPDF, Simple-QRCode, IndoRegion.
+📜 PROJECT BIBLE V3.2 (UPDATED)
+ROLE: Senior Laravel Developer STACK: Laravel 12, MySQL, Breeze (Tailwind + Alpine), DOMPDF, Simple-QRCode, IndoRegion. STATUS: Week 2 Completed (Registrasi & Data Master Aman). FOCUS: Week 3 (Permit System & Security).
 
 === CONTEXT ===
 Users: HR Admin & Security.
 
-Core Features: Registrasi Borongan, Absensi (Visual), Permit Keluar, Klaim Transport.
+Goal: Aplikasi HR lapangan untuk mencatat keluar-masuk tenaga kerja (terdaftar & tidak), serta manajemen klaim transport yang ketat.
 
-=== DATABASE SCHEMA ===
-1. table: employees (Data Tenaga Kerja)
+Note: Face Recognition DITUNDA ke fase polishing akhir.
 
-id (PK)
+=== DATABASE SCHEMA (REVISED FOR WEEK 3) ===
+1. table: employees (EXISTING - NEED UPDATE)
+id, no_id, nik, name, gender, position
 
-no_id (String, Unique)
+birth_date, join_date (Validasi masa kerja Klaim 2/3 bulan)
 
-nik (String, Unique)
+address, district (Kecamatan), regency (Kabupaten), province
 
-name (String)
+department (String/Enum: 'Harvesting', 'Plantation')
 
-gender (Enum: 'L', 'P')
+pic (Penanggung Jawab), office_location
 
-position (String)
+Update Week 3: status (Enum: 'Aktif', 'Non-Aktif', 'Blacklist')
 
-birth_date (Date, Nullable)
+photo_path
 
-join_date (Date, Nullable)
-
-address (Text, Nullable)
-
-district, regency, province (String) -> Disimpan sebagai Nama Wilayah (Teks) untuk konsistensi data lama vs baru.
-
-department (String)
-
-pic (String, Nullable)
-
-max_exit_date (Date, Nullable)
-
-status (Enum: 'Aktif', 'Non-Aktif')
-
-office_location (String, Nullable)
-
-age (Integer, Nullable)
-
-contractor_id (FK -> contractors)
-
-group_leader (String, Nullable)
-
-registration_date (Date, Nullable)
-
-photo_path (String, Nullable) -> Path penyimpanan di storage/public/photos.
-
-2. table: contractors (Master Data)
+2. table: permits (TARGET WEEK 3 - HYBRID STRUCTURE)
+Menggabungkan kebutuhan Guest (User) dengan kebutuhan Snapshot Data (Technical).
 
 id (PK)
 
-name (String)
+employee_id (FK, Nullable) -> Null jika tenaga kerja Trial/Tidak Terdaftar.
 
-3. table: transport_rates (Master Data)
+guest_name (String, Nullable) -> Diisi manual jika employee_id kosong.
 
-id (PK), department, origin, destination, amount.
+type (Enum: 'Keluar Kembali', 'Keluar Selamanya') -> Menentukan logika status pegawai.
 
-4. table: permits (Izin Keluar)
+permission_category (String) -> Dropdown: 'Sakit', 'Izin', 'Cuti', 'Dinas', 'Resign', 'PHK'.
 
-id (PK), employee_id (FK), type, date_out, notes.
+destination (String) -> Tujuan (Kabupaten/Kota dari IndoRegion).
 
-5. table: claims (Transaksi Klaim)
+date_out (DateTime) -> Waktu keluar.
 
-id (PK), employee_id (FK), transport_rate_id (FK), status_payment, created_at.
+notes (Text, Nullable) -> Keterangan tambahan.
 
-6. table: indoregion (Library Tables)
+status (Enum: 'Open', 'Closed') -> 'Open' saat keluar, 'Closed' saat kembali (untuk tipe 'Keluar Kembali').
 
-provinces, regencies, districts, villages -> Digunakan sebagai referensi Dropdown, bukan Foreign Key langsung.
+Snapshot Data (Penting untuk History & Guest):
 
-=== TEKNIS KHUSUS (ACHIEVEMENTS) ===
-WEEK 1: Foundation
+contractor_name (String) -> Auto-fill dari DB jika Employee, Manual jika Guest.
 
-Import Strategy: Mode "Fail-Safe" untuk import Excel (Skip duplikat, handle tanggal error).
+department_snapshot (String)
 
-Setup: Laravel Breeze, Config Timezone Asia/Jakarta, Bahasa Indonesia.
+office_location_snapshot (String)
 
-WEEK 2: Employee Management System (CRUD++)
+3. table: claims (TARGET WEEK 4)
+id (PK), employee_id (FK)
 
-IndoRegion Integration: Menggunakan logika Dependent Dropdown (Provinsi -> Kab -> Kec) via AJAX jQuery.
+type (Enum: 'CLAIM_IN', 'CLAIM_OUT')
 
-Hybrid Data Handling:
+department_at_claim (String) -> Snapshot departemen saat klaim (untuk handle kasus Transfer).
 
-Create/Update: Menggunakan Dropdown ID wilayah, dikonversi otomatis menjadi Nama Wilayah di Controller sebelum simpan.
+origin (Asal), destination (Tujuan)
 
-Read: Menampilkan Nama Wilayah (Support data legacy import).
+amount (Decimal - Rupiah)
 
-Advanced Filtering:
+status_payment (Pending/Paid)
 
-Pencarian multi-kolom (Nama OR NIK).
+created_at
 
-Filter kombinasi (Departemen + Kontraktor).
+4. table: transport_rates (MASTER DATA)
+id, department, origin, amount_in, amount_out.
 
-Pagination persisten (appends) agar filter tidak hilang saat pindah halaman.
+=== BUSINESS LOGIC RULES (THE BRAIN) ===
+A. LOGIKA PERMIT (IZIN KELUAR)
+Hybrid Input: Security bisa scan QR (Karyawan Terdaftar) ATAU input manual nama & kontraktor (Trial Workers/Guest).
 
-ID Card Generator: Generate PDF ID Card dengan QR Code (NIK) on-the-fly.
+Logic "Keluar Selamanya":
 
-UI/UX: Styling tombol konsisten (Tailwind), Preview Foto sebelum upload, Alert Success/Error.
+Jika type = 'Keluar Selamanya' (Resign/PHK) dipilih -> Sistem OTOMATIS update employees.status menjadi 'Non-Aktif'.
 
-=== TODO LIST ===
-[v] Week 1: Setup DB, Migrations, Models, Seeder Massal, Login Basic.
+Record permit tetap disimpan sebagai arsip.
 
-[v] Week 2: CRUD Data Karyawan, Filter & Pencarian, Integrasi Wilayah (IndoRegion), Cetak ID Card.
+Blacklist: Admin memiliki tombol khusus di profil pegawai: "Non-Aktif Paksa/Blacklist" (untuk kasus kabur/indisipliner).
 
-[ ] Week 3: Fitur Permit (Izin Keluar) & Scan QR Code Security.
+Cetak Surat: Support Bulk Print (Satu surat jalan bisa berisi List banyak nama).
 
-[ ] Week 4: Fitur Klaim Transport & Laporan PDF.
+B. LOGIKA KLAIM TRANSPORT (WEEK 4)
+Syarat Waktu (Validasi join_date):
 
-=== ATURAN BISNIS KHUSUS ===
-Wilayah: Form Edit/Register wajib menggunakan Dropdown bertingkat (Top-Down) untuk akurasi data baru. Data lama dibiarkan apa adanya (Organic Migration).
+Claim IN: Valid jika masa kerja >= 0 bulan (langsung bisa). Koreksi: Biasanya Claim IN dibayar setelah kerja min 2 bulan (reimburse). -> Rule: Min 2 Bulan.
 
-Transport: Harga Transport Harvesting vs Plantation BEDA. Cek departemen sebelum tampilkan harga.
+Claim OUT: Min kerja 3 bulan.
 
-Validasi: NIK dan No ID mutlak tidak boleh ganda.
+Aturan Departemen:
 
-Foto: Hapus file fisik foto lama jika user mengupload foto baru (agar storage tidak penuh).
+Plantation: HANYA Claim IN. (Claim OUT otomatis Rp 0/Ditolak).
 
-(Note: Setiap buka project, biasakan run npm run dev untuk build aset CSS/JS).
+Harvesting: Boleh Claim IN & OUT. Claim OUT hanya cair di akhir musim.
+
+Aturan Transfer:
+
+Jika pindah dari Harvesting -> Plantation, hak Claim OUT hangus/reset.
+
+=== TODO LIST (UPDATED) ===
+Week 3: Modul Permit & Security Logic
+
+[ ] Migration & Model: Tabel permits dengan support Nullable Employee (Guest) & Snapshot Fields.
+
+[ ] Controller Backend:
+
+[ ] checkEmployee (AJAX) untuk auto-fill data karyawan terdaftar.
+
+[ ] store: Logika percabangan (Simpan Guest vs Simpan Employee).
+
+[ ] The "Killer" Feature: Auto-update status employees jika tipe = 'Keluar Selamanya'.
+
+[ ] UI/View: Form Hybrid (Bisa Scan NIK atau Ketik Manual Nama Guest).
+
+[ ] Cetak Surat Jalan: Desain PDF untuk Multiple Rows.

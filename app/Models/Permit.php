@@ -2,18 +2,30 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Permit extends Model
 {
-    use HasFactory;
+    protected $fillable = [
+        'letter_reference',
+        'employee_id',
+        'guest_name',
+        'type',
+        'permission_category',
+        'destination',
+        'contractor_name',
+        'department',
+        'office_location',
+        'date_out',
+        'notes',
+        'status',
+    ];
 
-    protected $guarded = [];
-
-    // Relasi: Permit milik satu karyawan
-    public function employee()
+    public function employee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class);
+        return $this->belongsTo(Employee::class)->withDefault([
+            'name' => $this->guest_name ?? 'Tamu / Trial Worker'
+        ]);
     }
 }
