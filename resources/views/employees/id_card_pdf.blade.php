@@ -32,12 +32,12 @@
         /* --- ELEMEN INTERNAL --- */
         .title {
             position: absolute; width: 100%; text-align: center;
-            top: 4mm; left: 0; font-size: 11pt; font-weight: bold; color: #000;
+            top: 4mm; left: 15mm; font-size: 11pt; font-weight: bold; color: #000;
             text-transform: uppercase;
         }
         
         .underline {
-            position: absolute; top: 9mm; left: 31mm; width: 38mm; 
+            position: absolute; top: 9mm; left: 39mm; width: 38mm; 
             height: 1.5pt; background-color: #000;
         }
 
