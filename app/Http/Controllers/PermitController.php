@@ -5,37 +5,69 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\Permit;
 use App\Models\Regency;
+use App\Models\Contractor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class PermitController extends Controller
 {
     public function create()
     {
         $regencies = Regency::where('province_id', '18')->get();
+        $contractors = Contractor::orderBy('name')->get();
 
         $todayPermits = Permit::whereDate('created_at', now())
-            ->whereNotNull('letter_reference') // <--- TAMBAHAN PENTING: Abaikan data null
-            ->where('letter_reference', '!=', '') // Pastikan tidak string kosong
+            ->whereNotNull('letter_reference')
+            ->where('letter_reference', '!=', '')
             ->select('letter_reference', 'contractor_name', 'destination', 'created_at', DB::raw('count(*) as total_people'))
             ->groupBy('letter_reference', 'contractor_name', 'destination', 'created_at')
             ->latest()
             ->get();
 
-        return view('permits.create', compact('regencies', 'todayPermits'));
+        return view('permits.create', compact('regencies', 'todayPermits', 'contractors'));
+    }
+
+    public function searchEmployee(Request $request)
+    {
+        $keyword = $request->query('query');
+
+        if (!$keyword || strlen($keyword) < 2) {
+            return response()->json([]);
+        }
+
+        $employees = Employee::select('id', 'name', 'nik', 'no_id')
+            ->where('name', 'LIKE', "%{$keyword}%")
+            ->orWhere('nik', 'LIKE', "%{$keyword}%")
+            ->orWhere('no_id', 'LIKE', "%{$keyword}%")
+            ->limit(10)
+            ->get();
+
+        return response()->json($employees);
+    }
+
+    public function getEmployeesByContractor(Request $request)
+    {
+        $request->validate(['contractor_id' => 'required']);
+
+        $employees = Employee::where('contractor_id', $request->contractor_id)
+            ->where('status', 'Aktif')
+            ->select('id', 'name', 'nik', 'no_id', 'position')
+            ->orderBy('name')
+            ->get();
+
+        return response()->json($employees);
     }
 
     public function checkEmployee(Request $request)
     {
-        // AJAX: Scan QR / Input Manual ID
         $request->validate(['nik' => 'required']);
         $keyword = $request->nik;
 
-        // REVISI BUG FIX: Cari berdasarkan NIK -ATAU- NO_ID
         $employee = Employee::with('contractor')
             ->where('nik', $keyword)
-            ->orWhere('no_id', $keyword) // <--- Tambahan logika pencarian ID
+            ->orWhere('no_id', $keyword)
             ->first();
 
         if ($employee) {
@@ -43,7 +75,7 @@ class PermitController extends Controller
                 'status' => 'success',
                 'data' => [
                     'id' => $employee->id,
-                    'no_id' => $employee->no_id, // Kirim No ID juga untuk display
+                    'no_id' => $employee->no_id,
                     'nik' => $employee->nik,
                     'name' => $employee->name,
                     'contractor' => $employee->contractor ? $employee->contractor->name : '-',
@@ -63,9 +95,8 @@ class PermitController extends Controller
             'contractor_name' => 'required|string',
             'department' => 'nullable|string',
             'office_location' => 'nullable|string',
-            'destination' => 'required|string',
+            // 'destination' dihapus dari sini karena sekarang per orang
             'type' => 'required|in:Keluar Kembali,Keluar Selamanya',
-            // permission_category & notes sekarang opsional di header, karena ada di peserta
             'participants' => 'required|string',
         ]);
 
@@ -75,16 +106,30 @@ class PermitController extends Controller
             return back()->with('error', 'Daftar tenaga kerja kosong!');
         }
 
-        $letterReference = 'PMT-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
+        $prefix = 'PMT-' . now()->format('Ym') . '-';
+
+        $lastPermit = Permit::where('letter_reference', 'LIKE', $prefix . '%')
+            ->orderBy('id', 'desc')
+            ->first();
+
+        if ($lastPermit) {
+            $lastNumber = intval(substr($lastPermit->letter_reference, -4));
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+
+        $letterReference = $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
 
         foreach ($participants as $person) {
             $employeeId = isset($person['employee_id']) && $person['employee_id'] ? $person['employee_id'] : null;
             $guestName = isset($person['guest_name']) ? $person['guest_name'] : null;
 
-            // AMBIL ALASAN DARI DATA PESERTA (INDIVIDU)
-            // Jika tidak ada di peserta (data lama), fallback ke default 'Izin'
             $category = $person['permission_category'] ?? 'Izin';
             $notes = $person['notes'] ?? '-';
+
+            // REVISI: Ambil destination dari data personal, bukan global request
+            $personDestination = $person['destination'] ?? $request->destination ?? '-';
 
             Permit::create([
                 'letter_reference' => $letterReference,
@@ -94,14 +139,15 @@ class PermitController extends Controller
                 'contractor_name' => $request->contractor_name,
                 'department' => $request->department,
                 'office_location' => $request->office_location,
-                'destination' => $request->destination,
+
+                // DATA PER ORANG
+                'destination' => $personDestination,
+                'permission_category' => $category,
+                'notes' => $notes,
+
                 'type' => $request->type,
                 'date_out' => now(),
                 'status' => ($request->type == 'Keluar Selamanya') ? 'Closed' : 'Open',
-
-                // Simpan Data Individu
-                'permission_category' => $category,
-                'notes' => $notes,
             ]);
 
             if ($request->type == 'Keluar Selamanya' && $employeeId) {
@@ -125,7 +171,6 @@ class PermitController extends Controller
             return abort(404, 'Surat Jalan tidak ditemukan');
         }
 
-        // Ambil data header dari record pertama (karena sama semua)
         $header = $permits->first();
 
         return view('permits.print', compact('permits', 'header'));

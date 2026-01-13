@@ -37,12 +37,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/permits/check-employee', [PermitController::class, 'checkEmployee'])->name('permits.check');
     Route::post('/permits', [PermitController::class, 'store'])->name('permits.store');
     Route::get('/permits/{reference}/print', [PermitController::class, 'print'])->name('permits.print');
+    Route::post('/permits/employees-by-contractor', [PermitController::class, 'getEmployeesByContractor'])->name('permits.get_by_contractor');
+    Route::get('/permits/search-employee', [PermitController::class, 'searchEmployee'])->name('permits.search');
 
     // 4. Transport Claim System
     Route::get('/claims/create', [ClaimController::class, 'index'])->name('claims.index');
     Route::post('/claims', [ClaimController::class, 'store'])->name('claims.store');
     Route::post('/claims/check-employee', [ClaimController::class, 'checkEmployee'])->name('claims.check');
-
     Route::post('/claims/print-batch', [App\Http\Controllers\ClaimController::class, 'getBatchData'])->name('claims.print_batch');
 });
 
