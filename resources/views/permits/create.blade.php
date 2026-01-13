@@ -274,8 +274,7 @@
                                             <th class="px-3 py-2 text-left">Nama</th>
                                             <th class="px-3 py-2 text-left">Dept.</th>
                                             <th class="px-3 py-2 text-left">Kontraktor</th>
-                                            <th class="px-3 py-2 text-left bg-yellow-600 text-white">Tujuan</th>
-                                            {{-- Highlight Tujuan --}}
+                                            <th class="px-3 py-2 text-left">Tujuan</th>
                                             <th class="px-3 py-2 text-left">Ket.</th>
                                             <th class="px-3 py-2 text-center">Aksi</th>
                                         </tr>
@@ -348,6 +347,8 @@
         </div>
     </div>
 
+    {{-- SCRIPT JAVASCRIPT FINAL (DENGAN SWEETALERT) --}}
+    {{-- SCRIPT JAVASCRIPT REVISI (RESET FORM FULL) --}}
     <script>
         let participants = [];
         let currentMode = 'registered';
@@ -361,6 +362,7 @@
             const divReg = document.getElementById('input-registered');
             const divGuest = document.getElementById('input-guest');
 
+            // Saat switch mode, kita bersihkan inputan ID/Nama saja
             document.getElementById('nik_input').value = '';
             document.getElementById('scan-preview').classList.add('hidden');
             document.getElementById('guest_input').value = '';
@@ -383,6 +385,7 @@
                 setTimeout(() => document.getElementById('guest_input').focus(), 100);
             }
 
+            // Jika sedang tidak edit, kita reset tombol aksi
             if (editingIndex === null) cancelEdit();
         }
 
@@ -466,8 +469,26 @@
                         document.getElementById('header_dept').value = result.data.department || '';
                         document.getElementById('header_office').value = result.data.office_location || '';
                     }
+
+                    const Toast = Swal.mixin({
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                    Toast.fire({
+                        icon: 'success',
+                        title: 'Data ditemukan: ' + result.data.name
+                    });
+
                 } else {
-                    alert("❌ Data tidak ditemukan!");
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Tidak Ditemukan',
+                        text: 'Data Pegawai tidak ada di database.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
                 }
             } catch (error) {
                 console.error(error);
@@ -486,23 +507,22 @@
         function addToCart() {
             let personData = {};
 
-            // VALIDASI TUJUAN HARUS DIISI
             const dest = document.getElementById('input_destination').value;
             if (!dest) {
-                alert("⚠️ Harap pilih TUJUAN terlebih dahulu!");
+                Swal.fire('Pilih Tujuan', 'Harap pilih kota tujuan terlebih dahulu.', 'warning');
                 return;
             }
 
             if (currentMode === 'registered') {
                 const dataString = document.getElementById('temp_emp_id').value;
                 if (!dataString) {
-                    alert("Silakan scan ID terlebih dahulu!");
+                    Swal.fire('Data Kosong', 'Silakan scan ID atau cari nama pegawai.', 'warning');
                     return;
                 }
                 const data = JSON.parse(dataString);
 
                 if (participants.find(p => p.employee_id === data.id)) {
-                    alert("⚠️ Orang ini sudah ada di daftar!");
+                    Swal.fire('Duplikat', 'Pegawai ini sudah ada di daftar rombongan.', 'error');
                     return;
                 }
 
@@ -518,7 +538,7 @@
             } else {
                 const name = document.getElementById('guest_input').value;
                 if (!name) {
-                    alert("Isi nama tamu!");
+                    Swal.fire('Nama Kosong', 'Silakan isi nama tamu.', 'warning');
                     return;
                 }
 
@@ -536,13 +556,23 @@
 
             personData.permission_category = document.getElementById('input_category').value;
             personData.notes = document.getElementById('input_notes').value;
-            personData.destination = dest; // SIMPAN TUJUAN
+            personData.destination = dest;
 
             participants.push(personData);
             refreshTableUI();
 
-            // Reset input (kecuali tujuan, biar enak kalau input banyak orang tujuan sama)
-            // document.getElementById('input_destination').value = ''; 
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500
+            });
+            Toast.fire({
+                icon: 'success',
+                title: 'Berhasil ditambahkan'
+            });
+
+            // SETELAH ADD, RESET SEMUA INPUT
             resetFormInputs();
         }
 
@@ -553,12 +583,12 @@
 
             p.permission_category = document.getElementById('input_category').value;
             p.notes = document.getElementById('input_notes').value;
-            p.destination = document.getElementById('input_destination').value; // UPDATE TUJUAN
+            p.destination = document.getElementById('input_destination').value;
 
             if (currentMode === 'guest') {
                 let newName = document.getElementById('guest_input').value;
                 if (!newName) {
-                    alert("Nama tidak boleh kosong!");
+                    Swal.fire('Error', 'Nama tidak boleh kosong!', 'error');
                     return;
                 }
                 p.name = newName;
@@ -568,7 +598,15 @@
             participants[editingIndex] = p;
 
             refreshTableUI();
-            alert("✅ Data berhasil diperbarui!");
+            Swal.fire({
+                icon: 'success',
+                title: 'Terupdate!',
+                text: 'Data berhasil diperbarui.',
+                timer: 1500,
+                showConfirmButton: false
+            });
+
+            // SETELAH UPDATE, KEMBALI KE MODE AWAL (RESET FORM)
             cancelEdit();
         }
 
@@ -578,13 +616,15 @@
 
             document.getElementById('input_category').value = p.permission_category;
             document.getElementById('input_notes').value = p.notes;
-            document.getElementById('input_destination').value = p.destination; // ISI TUJUAN
+            document.getElementById('input_destination').value = p.destination;
 
             if (p.type === 'registered') {
                 switchMode('registered');
                 document.getElementById('prev_name').innerText = p.name;
                 document.getElementById('prev_id').innerText = "ID: " + p.identifier;
                 document.getElementById('scan-preview').classList.remove('hidden');
+                // Isi hidden input agar validasi addToCart tidak error kalau user salah klik
+                // Tapi logika Add/Update dipisah indexnya, jadi aman.
             } else {
                 switchMode('guest');
                 document.getElementById('guest_input').value = p.name;
@@ -599,19 +639,64 @@
             });
         }
 
-        function cancelEdit() {
-            editingIndex = null;
-            resetFormInputs();
-            document.getElementById('btn-add-list').classList.remove('hidden');
-            document.getElementById('btn-update-group').classList.add('hidden');
-            refreshTableUI();
+        // --- FUNGSI RESET FORM (DIPERBAIKI) ---
+        function resetFormInputs() {
+            // 1. Reset Identitas
+            document.getElementById('nik_input').value = '';
+            document.getElementById('guest_input').value = '';
+            document.getElementById('temp_emp_id').value = '';
+            document.getElementById('scan-preview').classList.add('hidden');
+
+            // 2. Reset Detail Izin (INI YANG KAMU MINTA)
+            document.getElementById('input_notes').value = '';
+            document.getElementById('input_destination').value = ''; // Reset Tujuan
+            document.getElementById('input_category').value = 'Izin'; // Reset ke Default
+
+            // 3. Fokus balik
+            if (currentMode === 'registered') document.getElementById('nik_input').focus();
         }
 
+        // --- FUNGSI CANCEL EDIT ---
+        function cancelEdit() {
+            editingIndex = null;
+            resetFormInputs(); // Bersihkan form
+            document.getElementById('btn-add-list').classList.remove('hidden');
+            document.getElementById('btn-update-group').classList.add('hidden');
+            refreshTableUI(); // Hilangkan highlight kuning
+        }
+
+        // --- FUNGSI HAPUS (MODIFIED) ---
         function removeFromCart(index) {
-            if (confirm('Hapus orang ini?')) {
-                participants.splice(index, 1);
-                refreshTableUI();
-            }
+            Swal.fire({
+                title: 'Hapus data ini?',
+                text: "Data akan dihapus dari daftar rombongan.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    participants.splice(index, 1);
+                    refreshTableUI();
+
+                    // JIKA SEDANG MENGEDIT ITEM YANG DIHAPUS, RESET FORM!
+                    if (editingIndex === index) {
+                        cancelEdit();
+                    } else {
+                        // Kalau hapus item lain pun, sebaiknya form di-reset 
+                        // supaya search box kosong dan siap scan lagi (sesuai request kamu)
+                        resetFormInputs();
+                    }
+
+                    Swal.fire(
+                        'Terhapus!',
+                        'Data berhasil dihapus.',
+                        'success'
+                    )
+                }
+            })
         }
 
         function refreshTableUI() {
@@ -624,13 +709,15 @@
             const headLoc = document.getElementById('header_office').value || '-';
 
             const tableHead = document.querySelector('#cart-table-body').closest('table').querySelector('thead');
+
+            // REVISI 1: Hapus class 'bg-yellow-600' di Header Tujuan
             tableHead.innerHTML = `
                 <tr class="bg-gray-800 text-white">
                     <th class="px-2 py-2 text-left">No ID / NIK</th>
                     <th class="px-2 py-2 text-left">Nama</th>
                     <th class="px-2 py-2 text-left">Dept.</th>
                     <th class="px-2 py-2 text-left">Kontraktor</th>
-                    <th class="px-2 py-2 text-left">Tujuan</th>
+                    <th class="px-2 py-2 text-left">Tujuan</th> 
                     <th class="px-2 py-2 text-left">Ket.</th>
                     <th class="px-2 py-2 text-center">Aksi</th>
                 </tr>
@@ -645,7 +732,6 @@
                 participants.forEach((p, index) => {
                     let rowClass = (index === editingIndex) ? "bg-yellow-50 border-l-4 border-yellow-400" :
                         "hover:bg-gray-50";
-
                     let dDept = (p.type === 'registered') ? p.dept_snap : headDept;
                     let dLoc = (p.type === 'registered') ? p.loc_snap : headLoc;
                     let dCont = (p.type === 'registered') ? p.cont_snap : headCont;
@@ -653,12 +739,14 @@
                     let tr = document.createElement('tr');
                     tr.className = `transition-colors ${rowClass} text-xs`;
 
+                    // REVISI 2: Hapus class 'bg-yellow-50 text-yellow-700' di Body Tujuan
+                    // Ubah jadi text-gray-600 biasa
                     tr.innerHTML = `
                         <td class="px-2 py-2 border-b font-mono">${p.identifier}</td>
                         <td class="px-2 py-2 border-b font-bold text-gray-800">${p.name}</td>
                         <td class="px-2 py-2 border-b text-gray-600">${dDept}</td>
                         <td class="px-2 py-2 border-b text-gray-600 truncate max-w-[100px]" title="${dCont}">${dCont}</td>
-                        <td class="px-2 py-2 border-b font-bold text-yellow-700 bg-yellow-50">${p.destination}</td>
+                        <td class="px-2 py-2 border-b text-gray-600">${p.destination}</td>
                         <td class="px-2 py-2 border-b">
                             <span class="font-bold text-indigo-700">${p.permission_category}</span>
                             <br><span class="text-[10px] text-gray-500">${p.notes}</span>
@@ -676,21 +764,29 @@
             hiddenInput.value = JSON.stringify(participants);
         }
 
-        function resetFormInputs() {
-            document.getElementById('nik_input').value = '';
-            document.getElementById('guest_input').value = '';
-            document.getElementById('input_notes').value = '';
-            document.getElementById('scan-preview').classList.add('hidden');
-            document.getElementById('temp_emp_id').value = '';
-            if (currentMode === 'registered') document.getElementById('nik_input').focus();
-        }
-
         function validateSubmission() {
             if (participants.length === 0) {
-                alert("⚠️ Daftar kosong! Masukkan minimal 1 orang.");
+                Swal.fire('Data Kosong', 'Daftar rombongan masih kosong. Masukkan minimal 1 orang.', 'error');
                 return false;
             }
-            return confirm("Proses Surat Jalan untuk " + participants.length + " orang ini?");
+
+            event.preventDefault();
+
+            Swal.fire({
+                title: 'Cetak Surat Jalan?',
+                text: "Pastikan semua data sudah benar.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#1f2937',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Ya, Cetak!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('permitForm').submit();
+                }
+            });
+            return false;
         }
 
         // 4. MODAL LOGIC
@@ -744,15 +840,14 @@
 
         function addFromModal() {
             const checkboxes = document.querySelectorAll('.modal-emp-check:checked');
-            // AMBIL TUJUAN BATCH DARI MODAL
             const modalDest = document.getElementById('modal_destination_select').value;
             if (!modalDest) {
-                alert("Harap pilih Tujuan untuk batch ini!");
+                Swal.fire('Error', 'Harap pilih Tujuan untuk batch ini!', 'warning');
                 return;
             }
 
             if (checkboxes.length === 0) {
-                alert("Pilih minimal 1 pegawai!");
+                Swal.fire('Error', 'Pilih minimal 1 pegawai!', 'warning');
                 return;
             }
 
@@ -772,7 +867,7 @@
                         cont_snap: '-',
                         permission_category: 'Izin',
                         notes: '-',
-                        destination: modalDest // SET TUJUAN
+                        destination: modalDest
                     });
                     addedCount++;
                 }
@@ -780,7 +875,16 @@
 
             refreshTableUI();
             closeModal();
-            alert(`Berhasil menambahkan ${addedCount} pegawai.`);
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000
+            });
+            Toast.fire({
+                icon: 'success',
+                title: `Berhasil menambahkan ${addedCount} pegawai.`
+            });
         }
 
         refreshTableUI();

@@ -45,6 +45,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/claims', [ClaimController::class, 'store'])->name('claims.store');
     Route::post('/claims/check-employee', [ClaimController::class, 'checkEmployee'])->name('claims.check');
     Route::post('/claims/print-batch', [App\Http\Controllers\ClaimController::class, 'getBatchData'])->name('claims.print_batch');
+    Route::get('/claims/suggestions', [App\Http\Controllers\ClaimController::class, 'searchEmployeeSuggestions'])->name('claims.suggestions');
+
+    // 5. Manage Transport Rates (NEW)
+    Route::resource('rates', \App\Http\Controllers\TransportRateController::class);
+    Route::put('/rates/{rate}/archive', [\App\Http\Controllers\TransportRateController::class, 'archive'])->name('rates.archive');
+    Route::post('/rates/store-route', [\App\Http\Controllers\TransportRateController::class, 'storeNewRoute'])->name('rates.store_route');
+    Route::delete('/rates/delete/{id}', [\App\Http\Controllers\TransportRateController::class, 'destroy'])->name('rates.delete_route');
 });
 
 // Route Umum / Helper

@@ -5,7 +5,35 @@
         </h2>
     </x-slot>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     <style>
+        /* Style Suggestion List */
+        #suggestion-list {
+            position: absolute;
+            background: white;
+            border: 1px solid #d1d5db;
+            width: 100%;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 50;
+            border-radius: 0 0 0.5rem 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .suggestion-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .suggestion-item:hover {
+            background-color: #eff6ff;
+            /* blue-50 */
+        }
+
+        /* Print Styles */
         #print-area {
             display: none;
         }
@@ -16,19 +44,17 @@
                 margin: 5mm;
             }
 
-            /* Sembunyikan elemen web dan hilangkan scrollbar */
-            body,
-            html {
+            body * {
                 visibility: hidden;
                 height: 0;
                 overflow: hidden;
             }
 
-            /* Tampilkan area print & reset tinggi */
             #print-area,
             #print-area * {
                 visibility: visible;
                 height: auto;
+                overflow: visible;
             }
 
             #print-area {
@@ -37,13 +63,8 @@
                 left: 0;
                 top: 0;
                 width: 100%;
-                background-color: white;
-                font-family: Arial, Helvetica, sans-serif;
-                font-size: 11px;
-                overflow: visible;
             }
 
-            /* Agar warna background (header kuning) tercetak */
             * {
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
@@ -57,13 +78,11 @@
                 <h1 class="text-2xl font-bold uppercase" id="rpt_title">Claim Transport In</h1>
                 <p class="font-semibold text-gray-800">HR-IR Safety Campus</p>
             </div>
-
             <div class="w-1/3 text-center">
                 <img src="{{ asset('img/logo.png') }}" alt="Logo"
                     style="height: 80px; width: auto; margin: 0 auto; display: block;">
                 <p class="text-[10px] font-bold mt-1">PRATAMA NUSANTARA SAKTI</p>
             </div>
-
             <div class="w-1/3 text-right">
                 <p class="text-lg font-bold">Sungai Menang, <span id="rpt_header_date"></span></p>
             </div>
@@ -113,40 +132,28 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="12" class="border border-gray-500 p-4 text-center text-gray-500 italic">
-                            Belum ada data klaim yang diinput hari ini.
-                        </td>
+                        <td colspan="12" class="border border-gray-500 p-4 text-center text-gray-500 italic">Belum ada
+                            data klaim hari ini.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
 
         <div class="mt-4 flex justify-between items-start">
-            <div class="w-1/3 border-2 border-gray-400 p-3 text-sm text-gray-600 font-medium">
-                Tenaga ini sudah melalui verifikasi<br>
-                oleh pihak HR-safety campus
-            </div>
-
+            <div class="w-1/3 border-2 border-gray-400 p-3 text-sm text-gray-600 font-medium">Tenaga ini sudah melalui
+                verifikasi<br>oleh pihak HR-safety campus</div>
             <div class="w-1/3"></div>
-
             <div class="w-1/3 flex flex-col">
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-bold text-sm">Total Biaya Hari Ini</span>
-                    <span class="border border-gray-500 px-4 py-1 font-bold bg-white min-w-[120px] text-right">
-                        Rp {{ number_format($totalBiaya, 0, ',', '.') }}
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="font-bold text-sm">Total Pengklaim</span>
-                    <span class="border border-gray-500 px-4 py-1 text-center bg-white min-w-[120px]">
-                        {{ count($todaysClaims) }} Orang
-                    </span>
-                </div>
-
+                <div class="flex justify-between items-center mb-2"><span class="font-bold text-sm">Total Biaya Hari
+                        Ini</span><span
+                        class="border border-gray-500 px-4 py-1 font-bold bg-white min-w-[120px] text-right">Rp
+                        {{ number_format($totalBiaya, 0, ',', '.') }}</span></div>
+                <div class="flex justify-between items-center"><span class="font-bold text-sm">Total
+                        Pengklaim</span><span
+                        class="border border-gray-500 px-4 py-1 text-center bg-white min-w-[120px]">{{ count($todaysClaims) }}
+                        Orang</span></div>
                 <div class="mt-16 text-center">
-                    <div class="border-t border-black w-2/3 ml-auto pt-1 text-sm font-bold">
-                        HR-Safety Campus
-                    </div>
+                    <div class="border-t border-black w-2/3 ml-auto pt-1 text-sm font-bold">HR-Safety Campus</div>
                 </div>
             </div>
         </div>
@@ -154,25 +161,25 @@
 
     <div class="py-8 bg-gray-100 min-h-screen">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-
             @if (session('success'))
-                <div
-                    class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-6 shadow-sm rounded-r flex items-center">
-                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                    <span class="font-bold">{{ session('success') }}</span>
-                </div>
+                <script>
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: "{{ session('success') }}",
+                        timer: 3000,
+                        showConfirmButton: false
+                    });
+                </script>
             @endif
-
             @if ($errors->any())
-                <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 shadow-sm rounded-r">
-                    <ul class="list-disc pl-5">
-                        @foreach ($errors->all() as $error)
-                            <li class="font-bold">{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
+                <script>
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal!',
+                        text: "{{ $errors->first() }}"
+                    });
+                </script>
             @endif
 
             <form action="{{ route('claims.store') }}" method="POST" id="claimForm">
@@ -196,27 +203,22 @@
                             <div class="lg:border-r lg:border-gray-200 lg:pr-12">
                                 <h4
                                     class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z">
-                                        </path>
-                                    </svg>
-                                    1. Data Karyawan
-                                </h4>
+                                    1. Data Karyawan</h4>
                                 <div class="space-y-5">
-                                    <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
-                                        <label class="block text-sm font-bold text-gray-700 mb-2">Cari Pegawai (ID /
-                                            NIK)</label>
-                                        <div class="flex shadow-sm rounded-md">
-                                            <input type="text" id="search_no_id"
+
+                                    <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 relative">
+                                        <label class="block text-sm font-bold text-gray-700 mb-2">Cari Pegawai (Ketik ID
+                                            / Nama)</label>
+                                        <div class="flex shadow-sm rounded-md relative">
+                                            <input type="text" id="search_no_id" autocomplete="off"
                                                 class="flex-1 block w-full px-4 py-3 rounded-l-md border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
-                                                placeholder="Ketik No ID lalu Enter..." autofocus autocomplete="off"
-                                                required>
+                                                placeholder="Ketik minimal 2 karakter..." required>
                                             <button type="button" id="btn-search"
                                                 class="inline-flex items-center px-6 py-3 border border-transparent text-sm font-bold rounded-r-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none transition tracking-wide">CARI</button>
                                         </div>
+                                        <div id="suggestion-list"></div>
                                     </div>
+
                                     <div class="space-y-3 pt-4">
                                         @foreach (['nik' => 'NIK', 'name' => 'Nama Lengkap', 'gender' => 'Jenis Kelamin', 'dob' => 'Tanggal Lahir', 'join_date' => 'Tanggal Masuk', 'address' => 'Alamat', 'district' => 'Kecamatan', 'status' => 'Status'] as $id => $label)
                                             <div
@@ -241,16 +243,7 @@
                             <div class="lg:pl-12">
                                 <h4
                                     class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z">
-                                        </path>
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                    </svg>
-                                    2. Detail Lokasi & Klaim
-                                </h4>
+                                    2. Detail Lokasi & Klaim</h4>
                                 <div class="space-y-5">
                                     <div class="space-y-3">
                                         @foreach (['regency' => 'Kabupaten', 'province' => 'Provinsi', 'office' => 'Office Location', 'contractor' => 'Kontraktor'] as $id => $label)
@@ -265,11 +258,9 @@
                                         @endforeach
                                     </div>
 
-                                    <div class="my-8 border-t-2 border-dashed border-gray-200 relative">
-                                        <span
+                                    <div class="my-8 border-t-2 border-dashed border-gray-200 relative"><span
                                             class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-4 text-xs text-gray-400 font-bold uppercase tracking-wider">Input
-                                            Klaim</span>
-                                    </div>
+                                            Klaim</span></div>
 
                                     <div
                                         class="bg-yellow-50 p-6 rounded-xl border border-yellow-200 shadow-sm space-y-6">
@@ -277,20 +268,18 @@
                                             <label class="block text-sm font-bold text-gray-800 mb-2">Jenis Klaim <span
                                                     class="text-red-500">*</span></label>
                                             <div class="flex space-x-6">
-                                                <label class="inline-flex items-center cursor-pointer">
-                                                    <input type="radio" name="type" value="CLAIM_IN"
-                                                        class="form-radio h-5 w-5 text-yellow-600 focus:ring-yellow-500"
-                                                        checked disabled>
-                                                    <span class="ml-2 text-gray-700 font-medium">Kedatangan (IN)</span>
-                                                </label>
-                                                <label class="inline-flex items-center cursor-pointer">
-                                                    <input type="radio" name="type" value="CLAIM_OUT"
-                                                        id="radio_out"
-                                                        class="form-radio h-5 w-5 text-yellow-600 focus:ring-yellow-500"
-                                                        disabled>
-                                                    <span class="ml-2 text-gray-700 font-medium">Kepulangan
-                                                        (OUT)</span>
-                                                </label>
+                                                <label class="inline-flex items-center cursor-pointer"><input
+                                                        type="radio" name="type" value="CLAIM_IN"
+                                                        class="form-radio h-5 w-5 text-yellow-600" checked
+                                                        disabled><span
+                                                        class="ml-2 text-gray-700 font-medium">Kedatangan
+                                                        (IN)</span></label>
+                                                <label class="inline-flex items-center cursor-pointer"><input
+                                                        type="radio" name="type" value="CLAIM_OUT"
+                                                        id="radio_out" class="form-radio h-5 w-5 text-yellow-600"
+                                                        disabled><span
+                                                        class="ml-2 text-gray-700 font-medium">Kepulangan
+                                                        (OUT)</span></label>
                                             </div>
                                             <p id="out_warning" class="text-xs text-red-600 mt-1 hidden italic">*
                                                 Plantation tidak diperbolehkan klaim OUT.</p>
@@ -300,7 +289,7 @@
                                             <label class="block text-sm font-bold text-gray-800 mb-2">Area Klaim (Asal)
                                                 <span class="text-red-500">*</span></label>
                                             <select name="origin" id="origin"
-                                                class="block w-full h-12 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:ring-yellow-500 focus:border-yellow-500 text-sm disabled:bg-gray-100 disabled:text-gray-400 transition font-medium"
+                                                class="block w-full h-12 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm disabled:bg-gray-100 transition font-medium"
                                                 required disabled>
                                                 <option value="">-- Menunggu Data Pegawai --</option>
                                                 @foreach ($areas as $area)
@@ -320,27 +309,22 @@
                                                     <span class="text-gray-500 sm:text-lg font-bold">Rp</span>
                                                 </div>
                                                 <input type="text" id="amount_display"
-                                                    class="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-yellow-500 focus:border-yellow-500 text-xl font-extrabold text-gray-900 bg-white text-right tracking-wider"
+                                                    class="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-yellow-500 text-xl font-extrabold text-gray-900 bg-white text-right tracking-wider"
                                                     readonly placeholder="0">
                                                 <input type="hidden" name="amount" id="amount" value="0">
                                             </div>
                                         </div>
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                            <div>
-                                                <label class="block text-sm font-bold text-gray-800 mb-2">Tgl.
-                                                    Pengajuan</label>
-                                                <input type="date" name="date_claim" id="date_claim"
-                                                    value="{{ date('Y-m-d') }}"
-                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 focus:border-yellow-500 text-sm font-medium">
+                                            <div><label class="block text-sm font-bold text-gray-800 mb-2">Tgl.
+                                                    Pengajuan</label><input type="date" name="date_claim"
+                                                    id="date_claim" value="{{ date('Y-m-d') }}"
+                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm font-medium">
                                             </div>
-                                            <div>
-                                                <label
-                                                    class="block text-sm font-bold text-gray-800 mb-2">Catatan</label>
-                                                <input type="text" name="notes"
-                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 focus:border-yellow-500 text-sm"
-                                                    placeholder="...">
-                                            </div>
+                                            <div><label class="block text-sm font-bold text-gray-800 mb-2">Catatan
+                                                    (Opsional)</label><input type="text" name="notes"
+                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm"
+                                                    placeholder="..."></div>
                                         </div>
                                     </div>
                                 </div>
@@ -349,42 +333,37 @@
 
                         <div
                             class="mt-12 pt-8 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-end gap-4 sm:gap-x-4">
-                            <button type="button" onclick="window.location.reload()"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-red-600 text-sm font-bold rounded-lg text-red-700 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition tracking-wide">
+                            <button type="button" id="btn-reset"
+                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-red-600 text-sm font-bold rounded-lg text-red-700 bg-white hover:bg-red-50 transition tracking-wide">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M6 18L18 6M6 6l12 12"></path>
-                                </svg>
-                                RESET / BATAL
+                                </svg> RESET / BATAL
                             </button>
 
                             <button type="button" id="btn-print"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-yellow-500 text-sm font-bold rounded-lg text-yellow-700 bg-white hover:bg-yellow-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-400 transition tracking-wide">
+                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-yellow-500 text-sm font-bold rounded-lg text-yellow-700 bg-white hover:bg-yellow-50 transition tracking-wide">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
                                     </path>
-                                </svg>
-                                CETAK DATA HARI INI
+                                </svg> CETAK DATA HARI INI
                             </button>
 
                             <button type="submit" id="btn-save"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-sm font-bold rounded-lg text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg tracking-wide"
+                                class="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-sm font-bold rounded-lg text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg tracking-wide"
                                 disabled>
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M5 13l4 4L19 7"></path>
-                                </svg>
-                                SIMPAN PENGAJUAN
+                                </svg> SIMPAN PENGAJUAN
                             </button>
                         </div>
                     </div>
                 </div>
             </form>
-
-            <div class="mt-8 text-center text-sm text-gray-500">
-                &copy; {{ date('Y') }} HR Safety Campus System - PT. Pratama Nusantara Sakti
-            </div>
+            <div class="mt-8 text-center text-sm text-gray-500">&copy; {{ date('Y') }} HR Safety Campus System -
+                PT. Pratama Nusantara Sakti</div>
         </div>
     </div>
 
@@ -395,17 +374,94 @@
                 const rates = @json($rates);
                 let currentDept = null;
 
-                // --- 1. FUNGSI BARU: LOGIKA TOMBOL CETAK ---
+                // --- 1. LOGIKA AUTOCOMPLETE / LIVE SUGGESTION ---
+                $('#search_no_id').on('keyup', function() {
+                    let query = $(this).val();
+                    if (query.length >= 2) {
+                        $.ajax({
+                            url: "{{ route('claims.suggestions') }}", // Route Baru
+                            type: "GET",
+                            data: {
+                                query: query
+                            },
+                            success: function(data) {
+                                $('#suggestion-list').empty().show();
+                                if (data.length > 0) {
+                                    $.each(data, function(key, emp) {
+                                        // Tampilkan ID - Nama
+                                        let displayText = (emp.no_id ? emp.no_id : emp
+                                            .nik) + ' - ' + emp.name;
+                                        let cleanId = emp.no_id ? emp.no_id : emp.nik;
+
+                                        $('#suggestion-list').append(
+                                            '<div class="suggestion-item text-sm text-gray-700" data-id="' +
+                                            cleanId + '">' + displayText + '</div>'
+                                        );
+                                    });
+                                } else {
+                                    $('#suggestion-list').append(
+                                        '<div class="p-2 text-sm text-gray-500 italic">Data tidak ditemukan</div>'
+                                    );
+                                }
+                            }
+                        });
+                    } else {
+                        $('#suggestion-list').hide();
+                    }
+                });
+
+                // Saat Suggestion Diklik
+                $(document).on('click', '.suggestion-item', function() {
+                    let selectedId = $(this).data('id');
+                    $('#search_no_id').val(selectedId); // Isi input
+                    $('#suggestion-list').hide(); // Sembunyikan list
+                    searchEmployee(); // Otomatis cari detailnya
+                });
+
+                // Sembunyikan suggestion kalau klik di luar
+                $(document).click(function(e) {
+                    if (!$(e.target).closest('#search_no_id, #suggestion-list').length) {
+                        $('#suggestion-list').hide();
+                    }
+                });
+
+                // --- 2. LOGIKA TOMBOL RESET (ANIMASI) ---
+                $('#btn-reset').click(function() {
+                    Swal.fire({
+                        title: 'Batalkan Pengisian?',
+                        text: "Formulir akan dikosongkan.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Ya, Reset!',
+                        cancelButtonText: 'Kembali'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.location.reload(); // Refresh halaman
+                        }
+                    })
+                });
+
+                // --- 3. LOGIKA CETAK ---
                 $('#btn-print').click(function() {
                     let noId = $('#employee_db_id').val();
                     let area = $('#origin').val();
 
-                    // A. TENTUKAN JUDUL (IN / OUT)
+                    if (!noId || !area) {
+                        // Ganti alert biasa dengan SweetAlert
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Data Belum Lengkap',
+                            text: 'Harap lengkapi data pegawai dan area klaim sebelum mencetak.'
+                        });
+                        return;
+                    }
+
                     let type = $('input[name="type"]:checked').val();
                     let title = (type === 'CLAIM_OUT') ? 'CLAIM TRANSPORT OUT' : 'CLAIM TRANSPORT IN';
                     $('#rpt_title').text(title);
 
-                    // B. FORMAT TANGGAL HEADER (Contoh: 12 Januari 2026)
                     let dateVal = $('#date_claim').val();
                     let dateObj = new Date(dateVal);
                     let options = {
@@ -416,18 +472,29 @@
                     let headerDate = dateObj.toLocaleDateString('id-ID', options);
                     $('#rpt_header_date').text(headerDate);
 
-                    // C. EKSEKUSI PRINT
+                    $('#rpt_id').text($('#search_no_id').val());
+                    $('#rpt_name').text($('#name').val());
+                    $('#rpt_gender').text($('#gender').val());
+                    $('#rpt_dob').text($('#dob').val());
+                    $('#rpt_join').text($('#join_date').val());
+                    $('#rpt_prov').text($('#province').val());
+                    $('#rpt_office').text($('#office').val());
+                    $('#rpt_contractor').text($('#contractor').val());
+                    $('#rpt_area').text($('#origin').val());
+                    $('#rpt_amount').text($('#amount_display').val());
+                    $('#rpt_date_claim').text(dateVal);
+                    $('#rpt_total').text($('#amount_display').val());
+
                     window.print();
                 });
 
-                // --- 2. LOGIKA LAMA (TETAP SAMA) ---
+                // --- 4. LOGIKA PENCARIAN & FORM (Logic Lama) ---
                 $('#search_no_id').keypress(function(e) {
                     if (e.which == 13) {
                         e.preventDefault();
                         searchEmployee();
                     }
                 });
-
                 $('#btn-search').click(function() {
                     searchEmployee();
                 });
@@ -435,7 +502,11 @@
                 function searchEmployee() {
                     let noId = $('#search_no_id').val();
                     if (!noId) {
-                        alert('Harap isi No ID terlebih dahulu!');
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Oops...',
+                            text: 'Harap isi Nomor ID terlebih dahulu!'
+                        });
                         return;
                     }
 
@@ -502,12 +573,23 @@
                                     $('#origin').prop('disabled', true).val('');
                                     $('#amount_display').val('');
                                     $('input[name="type"]').prop('disabled', true);
+
+                                    // Peringatan via SweetAlert jika tidak eligible
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Tidak Memenuhi Syarat',
+                                        text: errorMsg
+                                    });
                                 }
                             }
                         },
                         error: function(xhr) {
-                            let msg = xhr.responseJSON?.message || "Data tidak ditemukan";
-                            alert(msg);
+                            let msg = xhr.responseJSON?.message || "Data tidak ditemukan di database.";
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: msg
+                            });
                             $('#name').val('');
                         }
                     }).always(function() {

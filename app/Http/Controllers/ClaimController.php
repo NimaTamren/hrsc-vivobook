@@ -20,18 +20,46 @@ class ClaimController extends Controller
 
     public function index()
     {
-        // 1. Ambil Data Pendukung Form
-        $areas = TransportRate::select('origin')->distinct()->pluck('origin');
-        $rates = TransportRate::all();
+        // 1. Ambil Periode Aktif Dulu
+        $activePeriod = \App\Models\RatePeriod::where('is_active', true)->first();
 
-        // 2. LOGIKA BARU: Ambil Data Klaim yang Dibuat HARI INI untuk Tabel Cetak Batch
-        // Kita load relasi 'employee' dan 'employee.contractor' agar bisa tampil di tabel cetak
+        if (!$activePeriod) {
+            // Error handling jika belum ada periode tarif sama sekali
+            return redirect()->route('dashboard')->with('error', 'Belum ada Periode Tarif yang aktif. Hubungi HR Manager.');
+        }
+
+        // 2. Ambil Rates BERDASARKAN active period_id
+        $rates = TransportRate::where('period_id', $activePeriod->id)->get();
+
+        $areas = TransportRate::where('period_id', $activePeriod->id)
+            ->select('origin')
+            ->distinct()
+            ->pluck('origin');
+
+        // 3. Logic Batch Printing (Tetap Sama)
         $todaysClaims = Claim::with(['employee.contractor'])
             ->whereDate('created_at', Carbon::today())
-            ->orderBy('id', 'asc') // Urutkan dari yang pertama diinput
+            ->orderBy('id', 'asc')
             ->get();
 
         return view('claims.create', compact('areas', 'rates', 'todaysClaims'));
+    }
+    public function searchEmployeeSuggestions(Request $request)
+    {
+        $keyword = $request->query('query');
+
+        if (!$keyword) {
+            return response()->json([]);
+        }
+
+        // Cari ID atau Nama yang mirip (Limit 10 biar ringan)
+        $employees = Employee::select('id', 'no_id', 'nik', 'name')
+            ->where('no_id', 'like', "%{$keyword}%")
+            ->orWhere('name', 'like', "%{$keyword}%")
+            ->limit(10)
+            ->get();
+
+        return response()->json($employees);
     }
 
     public function checkEmployee(Request $request)
@@ -80,7 +108,7 @@ class ClaimController extends Controller
                     'nik' => $employee->nik,
                     'name' => $employee->name,
                     'gender' => $employee->gender ?? '-',
-                    'date_of_birth' => $employee->birth_date ?? $employee->date_of_birth, // Safety check kolom
+                    'date_of_birth' => $employee->birth_date ?? $employee->birth_date, // Safety check kolom
                     'join_date' => $employee->join_date,
                     'address' => $employee->address ?? '-',
                     'district' => $employee->district ?? '-',

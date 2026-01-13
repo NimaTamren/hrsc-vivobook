@@ -1,105 +1,102 @@
-📜 PROJECT BIBLE V3.4 (REAL-TIME STATUS)
-ROLE: Senior Laravel Developer | STACK: Laravel 12, MySQL, Breeze, Browsershot (PDF), IndoRegion. STATUS: ✅ Week 3 Completed (Permit System Ready). FOCUS: 💰 Week 4 (Transport Claim System & Finance Logic).
+📜 PROJECT BIBLE V3.5 (REAL-TIME STATUS)
+ROLE: Senior Laravel Developer | STACK: Laravel 12, MySQL, Breeze, Browsershot (PDF), IndoRegion.
+
+STATUS: ✅ Week 3 Completed. 🚧 Week 4 In Progress (Transport Claim Core & Printing Ready).
 
 === RECAP PROGRESS ===
 Module Employee: ✅ CRUD Lengkap, Foto Base64, Validasi Wilayah.
 
-Module ID Card: ✅ POLISHED. Menggunakan Browsershot, Grid A4 (10 cards), Presisi Tinggi, Support Gambar Windows.
+Module ID Card: ✅ POLISHED. Grid A4 Presisi, Support Gambar Windows. (Known Issue: Centang hilang saat pindah page pagination & Butuh Filter Kontraktor).
 
-Module Permit (Security): ✅ Hybrid Input (Scan/Manual), Snapshot Data, Logika "Keluar Selamanya".
+Module Permit: ✅ Hybrid Input, Snapshot Data, Logika "Keluar Selamanya".
+
+Module Transport Claim: ✅ CORE READY. Input Data, Validasi Logic Ketat, & Cetak Laporan Harian.
 
 === FOCUS: WEEK 4 (TRANSPORT CLAIM SYSTEM) ===
-Goal: Sistem penggantian uang transport (reimburse) yang ketat berdasarkan aturan masa kerja dan departemen. Uang tidak boleh keluar sembarangan.
+Goal: Sistem reimburse transport yang Anti-Double Claim dan mendukung Batch Printing (Satu surat, banyak nama).
 
-DATABASE SCHEMA (TARGET WEEK 4)
-1. table: transport_rates (Master Data Harga)
+1. DATABASE SCHEMA (CURRENT STATE)
+table: transport_rates ✅ (Master Data)
 
-id (PK)
+department, origin, amount_in, amount_out.
 
-department (Enum: 'Harvesting', 'Plantation') -> Harga bisa beda per departemen.
+table: claims ✅ (Transaksi)
 
-origin (String) -> Asal (Kabupaten/Kota).
+id, employee_id, type (IN/OUT), date_claim, amount, notes.
 
-amount_in (Decimal) -> Harga saat Datang (Claim IN).
+department_snapshot (Penting untuk audit).
 
-amount_out (Decimal) -> Harga saat Pulang (Claim OUT).
+origin, destination.
 
-Note: Ini tabel acuan agar Admin tidak input harga manual sembarangan.
+status (Default: 'Pending').
 
-2. table: claims (Transaksi)
+2. BUSINESS LOGIC RULES (THE BRAIN - UPDATED) 🧠
+Ini adalah aturan yang SUDAH TERIMPLEMENTASI di Controller & View:
 
-id (PK)
+A. VALIDASI MASA KERJA (Eligibility)
 
-employee_id (FK) -> Relasi ke Pegawai.
+Logic: Cek join_date. Jika < 2 Bulan, sistem me-return eligible: false.
 
-type (Enum: 'CLAIM_IN', 'CLAIM_OUT').
+Frontend: Dropdown Area & Tombol Simpan otomatis DISABLED jika tidak eligible.
 
-date_claim (Date) -> Tanggal pengajuan.
+B. DOUBLE CLAIM PROTECTION (Security Layer)
 
-department_snapshot (String) -> Menyimpan departemen saat klaim dibuat (Penting untuk audit jika pegawai pindah divisi).
+Aturan: Satu pegawai hanya boleh mengambil jatah CLAIM_IN SATU KALI seumur hidup (berdasarkan ID).
 
-origin (String) -> Dari mana.
+Implementasi:
 
-destination (String) -> Ke mana (Biasanya lokasi Site).
+Layer 1 (AJAX): Saat input ID, cek DB. Jika ada history CLAIM_IN, muncul alert merah "Jatah Hangus/Sudah Pernah Claim".
 
-amount (Decimal) -> Otomatis ambil dari transport_rates atau input manual (jika ada override).
+Layer 2 (Backend): Di function store(), cek ulang duplikat. Jika ada, block request (mencegah bypass inspect element).
 
-status (Enum: 'Pending', 'Approved', 'Rejected', 'Paid').
+C. ATURAN DEPARTEMEN (Restriction)
 
-payment_proof (String, Nullable) -> Path foto bukti transfer.
+Harvesting: Boleh CLAIM_IN dan CLAIM_OUT (Tergantung rate).
 
-notes (Text).
+Plantation: DILARANG KERAS CLAIM_OUT.
 
-BUSINESS LOGIC RULES (THE BRAIN - WEEK 4)
-A. VALIDASI MASA KERJA (AUTO-CHECK)
+Logic: Jika departemen mengandung kata "Plantation", Radio Button CLAIM_OUT di-disable dan muncul peringatan merah.
 
-Claim IN: Cek join_date. Apakah sudah bekerja >= 2 Bulan?
+D. MEKANISME CETAK (Daily Batch) 🖨️
 
-Logic: Jika < 2 bulan, tolak atau butuh Approval Manager.
+Bukan Cetak Form: Kita tidak mencetak formulir input satu per satu.
 
-Claim OUT: Cek join_date. Apakah sudah bekerja >= 3 Bulan?
+Batching: Tombol "CETAK" akan men-generate tabel berisi SEMUA data klaim yang diinput HARI INI (created_at = Today).
 
-Logic: Jika < 3 bulan, tombol Claim OUT Disable.
+Hidden View: Menggunakan CSS @media print untuk menyembunyikan UI Website dan memunculkan #print-area (Tabel Laporan Resmi dengan Kop Surat & Logo).
 
-B. ATURAN DEPARTEMEN
+Logo Fix: Ukuran logo dipaksa menggunakan inline style agar tidak pecah/raksasa saat diprint browser.
 
-Plantation:
+3. CONTROLLER & CODE STRUCTURE
+ClaimController@index: Mengirim variable $todaysClaims (Data hari ini) ke view untuk kebutuhan tabel cetak.
 
-HANYA boleh Claim IN (Datang dibayar).
+ClaimController@checkEmployee (AJAX):
 
-Claim OUT (Pulang) = Rp 0 (Tidak ditanggung, kecuali kasus khusus PHK).
+Return JSON berisi: Data Pegawai, Status Eligibility, dan Rules (boleh out/tidak).
 
-Harvesting:
+Menggunakan start_date / tgl_lahir sesuai kolom DB.
 
-Boleh Claim IN & Claim OUT.
+create.blade.php:
 
-Catatan: Claim OUT biasanya cair di akhir musim panen.
+Menggunakan 2 Kolom Layout (Kiri: Readonly Data Pegawai, Kanan: Input Klaim).
 
-C. ATURAN TRANSFER (EDGE CASE)
+Javascript Robust: Tombol Search menggunakan .always() agar tidak stuck saat loading/error.
 
-Jika pegawai pindah dari Harvesting (Boleh Out) ke Plantation (Gaboleh Out).
+Auto Calculator: Harga otomatis muncul berdasarkan Origin dan Type (In/Out).
 
-Rule: Hak Claim OUT hangus/reset mengikuti departemen TERBARU saat klaim diajukan. Makanya kita butuh kolom department_snapshot.
+4. TODO LIST (NEXT STEPS) 📝
+Priority:
 
-TODO LIST (WEEK 4 START)
-[Backend] Migrations:
+Filter Tanggal Cetak: Saat ini cetak hanya bisa "Hari Ini". User butuh fitur cetak ulang data "Kemarin" atau "Range Tanggal Tertentu".
 
-Buat tabel transport_rates (untuk setting harga rute).
+Halaman Approval (Admin): UI untuk mengubah status dari Pending -> Approved / Rejected.
 
-Buat tabel claims.
+Upload Bukti (Receipt): Menambahkan input file untuk foto tiket/struk di form klaim.
 
-[Backend] Seeder: Isi data dummy harga rute (Misal: Lampung -> Site = Rp 150.000).
+Edit/Delete Data: Mekanisme revisi jika Admin salah input nominal/nama sebelum dicetak.
 
-[Logic] Service Layer: Membuat ClaimService untuk menghitung:
+Backlog (Bug Fixes):
 
-Eligible gak orang ini? (Cek bulan kerja).
+[ID Card] Fix bug checkbox hilang saat pagination (State Management/Session).
 
-Berapa harganya? (Cek tabel rates).
-
-[Frontend] Form Klaim:
-
-Saat pilih Pegawai, otomatis hitung masa kerja dan tampilkan "Boleh/Tidak Boleh".
-
-Note:
-Masih ada bug di bagian cetak ID Card, ketika centang 1 nama orang di page 1. centangnya akan hilang di page 2.
-Padahal seharusnya masih ada. Mungkin sistemnya bisa dibuat menjadi keranjang juga dan jangan lupa tambahin filter id card ini by Kontraktor.
+[ID Card] Tambah Filter by "Kontraktor".

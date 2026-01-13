@@ -56,6 +56,19 @@
                     <span class="text-xs text-gray-500">Input & Hitung Klaim</span>
                 </a>
 
+                <a href="{{ route('rates.index') }}"
+                    class="group bg-white p-6 rounded-xl shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 border-t-4 border-gray-500 flex flex-col items-center justify-center text-center h-40">
+                    <div class="bg-gray-100 p-3 rounded-full mb-3 group-hover:bg-gray-200 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-700" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <span class="font-bold text-gray-800 group-hover:text-gray-900">Manage Rates</span>
+                    <span class="text-xs text-gray-500">Atur Harga Transport</span>
+                </a>
+
                 <form method="POST" action="{{ route('logout') }}" class="h-full w-full">
                     @csrf
                     <button type="submit"
