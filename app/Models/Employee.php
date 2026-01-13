@@ -17,6 +17,11 @@ class Employee extends Model
         return $this->belongsTo(Contractor::class);
     }
 
+    public function province()
+    {
+        return $this->belongsTo(Province::class);
+    }
+
     // Relasi: Karyawan punya banyak izin keluar
     public function permits()
     {

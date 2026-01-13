@@ -1,120 +1,105 @@
-📜 PROJECT BIBLE V3.2 (UPDATED)
-ROLE: Senior Laravel Developer STACK: Laravel 12, MySQL, Breeze (Tailwind + Alpine), DOMPDF, Simple-QRCode, IndoRegion. STATUS: Week 2 Completed (Registrasi & Data Master Aman). FOCUS: Week 3 (Permit System & Security).
+📜 PROJECT BIBLE V3.4 (REAL-TIME STATUS)
+ROLE: Senior Laravel Developer | STACK: Laravel 12, MySQL, Breeze, Browsershot (PDF), IndoRegion. STATUS: ✅ Week 3 Completed (Permit System Ready). FOCUS: 💰 Week 4 (Transport Claim System & Finance Logic).
 
-=== CONTEXT ===
-Users: HR Admin & Security.
+=== RECAP PROGRESS ===
+Module Employee: ✅ CRUD Lengkap, Foto Base64, Validasi Wilayah.
 
-Goal: Aplikasi HR lapangan untuk mencatat keluar-masuk tenaga kerja (terdaftar & tidak), serta manajemen klaim transport yang ketat.
+Module ID Card: ✅ POLISHED. Menggunakan Browsershot, Grid A4 (10 cards), Presisi Tinggi, Support Gambar Windows.
 
-Note: Face Recognition DITUNDA ke fase polishing akhir.
+Module Permit (Security): ✅ Hybrid Input (Scan/Manual), Snapshot Data, Logika "Keluar Selamanya".
 
-=== DATABASE SCHEMA (REVISED FOR WEEK 3) ===
-1. table: employees (EXISTING - NEED UPDATE)
-id, no_id, nik, name, gender, position
+=== FOCUS: WEEK 4 (TRANSPORT CLAIM SYSTEM) ===
+Goal: Sistem penggantian uang transport (reimburse) yang ketat berdasarkan aturan masa kerja dan departemen. Uang tidak boleh keluar sembarangan.
 
-birth_date, join_date (Validasi masa kerja Klaim 2/3 bulan)
-
-address, district (Kecamatan), regency (Kabupaten), province
-
-department (String/Enum: 'Harvesting', 'Plantation')
-
-pic (Penanggung Jawab), office_location
-
-Update Week 3: status (Enum: 'Aktif', 'Non-Aktif', 'Blacklist')
-
-photo_path
-
-2. table: permits (TARGET WEEK 3 - HYBRID STRUCTURE)
-Menggabungkan kebutuhan Guest (User) dengan kebutuhan Snapshot Data (Technical).
+DATABASE SCHEMA (TARGET WEEK 4)
+1. table: transport_rates (Master Data Harga)
 
 id (PK)
 
-employee_id (FK, Nullable) -> Null jika tenaga kerja Trial/Tidak Terdaftar.
+department (Enum: 'Harvesting', 'Plantation') -> Harga bisa beda per departemen.
 
-guest_name (String, Nullable) -> Diisi manual jika employee_id kosong.
+origin (String) -> Asal (Kabupaten/Kota).
 
-type (Enum: 'Keluar Kembali', 'Keluar Selamanya') -> Menentukan logika status pegawai.
+amount_in (Decimal) -> Harga saat Datang (Claim IN).
 
-permission_category (String) -> Dropdown: 'Sakit', 'Izin', 'Cuti', 'Dinas', 'Resign', 'PHK'.
+amount_out (Decimal) -> Harga saat Pulang (Claim OUT).
 
-destination (String) -> Tujuan (Kabupaten/Kota dari IndoRegion).
+Note: Ini tabel acuan agar Admin tidak input harga manual sembarangan.
 
-date_out (DateTime) -> Waktu keluar.
+2. table: claims (Transaksi)
 
-notes (Text, Nullable) -> Keterangan tambahan.
+id (PK)
 
-status (Enum: 'Open', 'Closed') -> 'Open' saat keluar, 'Closed' saat kembali (untuk tipe 'Keluar Kembali').
+employee_id (FK) -> Relasi ke Pegawai.
 
-Snapshot Data (Penting untuk History & Guest):
+type (Enum: 'CLAIM_IN', 'CLAIM_OUT').
 
-contractor_name (String) -> Auto-fill dari DB jika Employee, Manual jika Guest.
+date_claim (Date) -> Tanggal pengajuan.
 
-department_snapshot (String)
+department_snapshot (String) -> Menyimpan departemen saat klaim dibuat (Penting untuk audit jika pegawai pindah divisi).
 
-office_location_snapshot (String)
+origin (String) -> Dari mana.
 
-3. table: claims (TARGET WEEK 4)
-id (PK), employee_id (FK)
+destination (String) -> Ke mana (Biasanya lokasi Site).
 
-type (Enum: 'CLAIM_IN', 'CLAIM_OUT')
+amount (Decimal) -> Otomatis ambil dari transport_rates atau input manual (jika ada override).
 
-department_at_claim (String) -> Snapshot departemen saat klaim (untuk handle kasus Transfer).
+status (Enum: 'Pending', 'Approved', 'Rejected', 'Paid').
 
-origin (Asal), destination (Tujuan)
+payment_proof (String, Nullable) -> Path foto bukti transfer.
 
-amount (Decimal - Rupiah)
+notes (Text).
 
-status_payment (Pending/Paid)
+BUSINESS LOGIC RULES (THE BRAIN - WEEK 4)
+A. VALIDASI MASA KERJA (AUTO-CHECK)
 
-created_at
+Claim IN: Cek join_date. Apakah sudah bekerja >= 2 Bulan?
 
-4. table: transport_rates (MASTER DATA)
-id, department, origin, amount_in, amount_out.
+Logic: Jika < 2 bulan, tolak atau butuh Approval Manager.
 
-=== BUSINESS LOGIC RULES (THE BRAIN) ===
-A. LOGIKA PERMIT (IZIN KELUAR)
-Hybrid Input: Security bisa scan QR (Karyawan Terdaftar) ATAU input manual nama & kontraktor (Trial Workers/Guest).
+Claim OUT: Cek join_date. Apakah sudah bekerja >= 3 Bulan?
 
-Logic "Keluar Selamanya":
+Logic: Jika < 3 bulan, tombol Claim OUT Disable.
 
-Jika type = 'Keluar Selamanya' (Resign/PHK) dipilih -> Sistem OTOMATIS update employees.status menjadi 'Non-Aktif'.
+B. ATURAN DEPARTEMEN
 
-Record permit tetap disimpan sebagai arsip.
+Plantation:
 
-Blacklist: Admin memiliki tombol khusus di profil pegawai: "Non-Aktif Paksa/Blacklist" (untuk kasus kabur/indisipliner).
+HANYA boleh Claim IN (Datang dibayar).
 
-Cetak Surat: Support Bulk Print (Satu surat jalan bisa berisi List banyak nama).
+Claim OUT (Pulang) = Rp 0 (Tidak ditanggung, kecuali kasus khusus PHK).
 
-B. LOGIKA KLAIM TRANSPORT (WEEK 4)
-Syarat Waktu (Validasi join_date):
+Harvesting:
 
-Claim IN: Valid jika masa kerja >= 0 bulan (langsung bisa). Koreksi: Biasanya Claim IN dibayar setelah kerja min 2 bulan (reimburse). -> Rule: Min 2 Bulan.
+Boleh Claim IN & Claim OUT.
 
-Claim OUT: Min kerja 3 bulan.
+Catatan: Claim OUT biasanya cair di akhir musim panen.
 
-Aturan Departemen:
+C. ATURAN TRANSFER (EDGE CASE)
 
-Plantation: HANYA Claim IN. (Claim OUT otomatis Rp 0/Ditolak).
+Jika pegawai pindah dari Harvesting (Boleh Out) ke Plantation (Gaboleh Out).
 
-Harvesting: Boleh Claim IN & OUT. Claim OUT hanya cair di akhir musim.
+Rule: Hak Claim OUT hangus/reset mengikuti departemen TERBARU saat klaim diajukan. Makanya kita butuh kolom department_snapshot.
 
-Aturan Transfer:
+TODO LIST (WEEK 4 START)
+[Backend] Migrations:
 
-Jika pindah dari Harvesting -> Plantation, hak Claim OUT hangus/reset.
+Buat tabel transport_rates (untuk setting harga rute).
 
-=== TODO LIST (UPDATED) ===
-Week 3: Modul Permit & Security Logic
+Buat tabel claims.
 
-[ ] Migration & Model: Tabel permits dengan support Nullable Employee (Guest) & Snapshot Fields.
+[Backend] Seeder: Isi data dummy harga rute (Misal: Lampung -> Site = Rp 150.000).
 
-[ ] Controller Backend:
+[Logic] Service Layer: Membuat ClaimService untuk menghitung:
 
-[ ] checkEmployee (AJAX) untuk auto-fill data karyawan terdaftar.
+Eligible gak orang ini? (Cek bulan kerja).
 
-[ ] store: Logika percabangan (Simpan Guest vs Simpan Employee).
+Berapa harganya? (Cek tabel rates).
 
-[ ] The "Killer" Feature: Auto-update status employees jika tipe = 'Keluar Selamanya'.
+[Frontend] Form Klaim:
 
-[ ] UI/View: Form Hybrid (Bisa Scan NIK atau Ketik Manual Nama Guest).
+Saat pilih Pegawai, otomatis hitung masa kerja dan tampilkan "Boleh/Tidak Boleh".
 
-[ ] Cetak Surat Jalan: Desain PDF untuk Multiple Rows.
+Note:
+Masih ada bug di bagian cetak ID Card, ketika centang 1 nama orang di page 1. centangnya akan hilang di page 2.
+Padahal seharusnya masih ada. Mungkin sistemnya bisa dibuat menjadi keranjang juga dan jangan lupa tambahin filter id card ini by Kontraktor.

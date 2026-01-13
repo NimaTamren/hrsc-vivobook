@@ -2,52 +2,88 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\TransportRate;
+use Illuminate\Support\Facades\DB;
 
 class TransportRateSeeder extends Seeder
 {
     public function run(): void
     {
-        $data = [
-            // Rute Harvesting (Panen biasanya ke Pabrik)
-            [
-                'department' => 'Harvesting',
-                'origin' => 'Estate 1',
-                'destination' => 'PKS (Pabrik)',
-                'amount' => 50000
-            ],
-            [
-                'department' => 'Harvesting',
-                'origin' => 'Estate 2',
-                'destination' => 'PKS (Pabrik)',
-                'amount' => 55000
-            ],
-            // Rute Plantation (Perawatan/Rawat)
-            [
-                'department' => 'Plantation',
-                'origin' => 'Mess Karyawan',
-                'destination' => 'Blok A (Pembibitan)',
-                'amount' => 25000
-            ],
-            [
-                'department' => 'Plantation',
-                'origin' => 'Mess Karyawan',
-                'destination' => 'Gudang Pupuk',
-                'amount' => 20000
-            ],
-            // Rute Umum
-            [
-                'department' => 'Umum',
-                'origin' => 'Kantor Besar',
-                'destination' => 'Bank Kota',
-                'amount' => 100000
-            ],
+        // 1. Bersihkan data lama agar tidak duplikat
+        DB::table('transport_rates')->truncate();
+
+        $rates = [];
+        $now = now();
+
+        // ==========================================
+        // DATA 1: HARVESTING (Full Cover In & Out)
+        // ==========================================
+        $harvestingData = [
+            ['Lampung', 150000, 150000],
+            ['Sumatera Selatan', 200000, 200000],
+            ['Jambi', 450000, 450000],
+            ['Bengkulu', 450000, 450000],
+            ['Jawa Barat', 600000, 600000],
+            ['Jawa Tengah', 600000, 600000],
+            ['Jawa Timur', 600000, 600000],
+            ['Riau', 1000000, 1000000],
+            ['Sumatera Utara', 1500000, 1500000],
+            ['Sumatera Barat', 1500000, 1500000],
+            ['Kalimantan Barat', 1500000, 1500000],
+            ['Kalimantan Selatan', 1500000, 1500000],
+            ['Kalimantan Tengah', 1500000, 1500000],
+            ['Kalimantan Timur', 1500000, 1500000],
+            ['Kalimantan Utara', 1500000, 1500000],
+            ['Nusa Tenggara Barat', 1500000, 1500000],
+            ['Nusa Tenggara Timur', 1500000, 1500000],
         ];
 
-        foreach ($data as $item) {
-            TransportRate::create($item);
+        foreach ($harvestingData as $data) {
+            $rates[] = [
+                'department' => 'Harvesting',
+                'origin' => $data[0],
+                'amount_in' => $data[1],
+                'amount_out' => $data[2],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
         }
+
+        // ==========================================
+        // DATA 2: PLANTATION (Cover In Only, Out = 0)
+        // ==========================================
+        $plantationData = [
+            ['Lampung', 140000], // Lebih murah 10rb dari Harvesting
+            ['Sumatera Selatan', 190000],
+            ['Jambi', 260000],
+            ['Bengkulu', 190000],
+            ['Jawa Barat', 400000],
+            ['Jawa Tengah', 400000],
+            ['Jawa Timur', 400000],
+            ['Riau', 600000],
+            ['Sumatera Utara', 1000000],
+            ['Sumatera Barat', 800000],
+            ['Kalimantan Barat', 1500000],
+            ['Kalimantan Selatan', 1000000],
+            ['Kalimantan Tengah', 1000000],
+            ['Kalimantan Timur', 1000000],
+            ['Kalimantan Utara', 1000000],
+            ['Nusa Tenggara Barat', 1000000],
+            ['Nusa Tenggara Timur', 1000000],
+        ];
+
+        foreach ($plantationData as $data) {
+            $rates[] = [
+                'department' => 'Plantation',
+                'origin' => $data[0],
+                'amount_in' => $data[1],
+                'amount_out' => 0, // Sesuai aturan: Biaya Keluar "-" atau Hangus
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        TransportRate::insert($rates);
     }
 }

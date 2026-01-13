@@ -5,6 +5,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IndoRegionController;
 use App\Http\Controllers\PermitController;
+use App\Http\Controllers\ClaimController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -35,9 +36,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/permits/scan', [PermitController::class, 'create'])->name('permits.create');
     Route::post('/permits/check-employee', [PermitController::class, 'checkEmployee'])->name('permits.check');
     Route::post('/permits', [PermitController::class, 'store'])->name('permits.store');
-
-    //4. Route Cetak Surat (PENTING: Pakai {reference})
     Route::get('/permits/{reference}/print', [PermitController::class, 'print'])->name('permits.print');
+
+    // 4. Transport Claim System
+    Route::get('/claims/create', [ClaimController::class, 'index'])->name('claims.index');
+    Route::post('/claims', [ClaimController::class, 'store'])->name('claims.store');
+    Route::post('/claims/check-employee', [ClaimController::class, 'checkEmployee'])->name('claims.check');
+
+    Route::post('/claims/print-batch', [App\Http\Controllers\ClaimController::class, 'getBatchData'])->name('claims.print_batch');
 });
 
 // Route Umum / Helper
