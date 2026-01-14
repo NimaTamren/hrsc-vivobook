@@ -9,12 +9,20 @@ use App\Models\Province;
 use App\Models\Regency;
 use App\Models\District;
 use App\Http\Requests\StoreEmployeeRequest;
-use Spatie\Browsershot\Browsershot;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
+use FPDF;
 
 class EmployeeController extends Controller
 {
+    // --- KONFIGURASI UKURAN KARTU & KERTAS (DALAM MM) ---
+    private $cardW = 85.6;  // Lebar Kartu
+    private $cardH = 54;    // Tinggi Kartu
+    private $gapX = 10;     // Jarak Antar Kolom
+    private $gapY = 5;      // Jarak Antar Baris
+    private $startX = 10;   // Margin Kiri Kertas A4
+    private $startY = 10;   // Margin Atas Kertas A4
+
     public function index(Request $request)
     {
         $query = Employee::query();
@@ -58,7 +66,11 @@ class EmployeeController extends Controller
         $latestEmployees = Employee::with('contractor')->latest()->take(50)->get();
 
         return view('employees.create', compact(
-            'contractors', 'positions', 'pics', 'groupLeaders', 'provinces'
+            'contractors',
+            'positions',
+            'pics',
+            'groupLeaders',
+            'provinces'
         ));
     }
 
@@ -117,37 +129,26 @@ class EmployeeController extends Controller
         $currentDistrict = District::where('name', $employee->district)->first();
 
         return view('employees.edit', compact(
-            'employee', 'provinces', 'contractors', 'currentProvince', 'currentRegency', 'currentDistrict'
+            'employee',
+            'provinces',
+            'contractors',
+            'currentProvince',
+            'currentRegency',
+            'currentDistrict'
         ));
     }
 
-    // --- FUNGSI CETAK (UPDATE: PAKAI BROWSERSHOT) ---
+    // --- FUNGSI UPDATE: MENGGUNAKAN FPDF ---
 
     // 1. CETAK SATUAN
     public function printIdCard($id)
     {
         $employee = Employee::findOrFail($id);
-        $employees = collect([$employee]);
-
-        // Render HTML
-        $html = view('employees.id_card_pdf', compact('employees'))->render();
-
-        // Generate PDF via Browsershot
-        $pdfContent = Browsershot::html($html)
-            ->setNodeBinary('C:\Program Files\nodejs\node.exe') // Path Node yang kamu temukan
-            ->npmRunPath('C:\Program Files\nodejs')
-            ->format('A4')
-            ->margins(5, 10, 5, 10)
-            ->showBackground()
-            ->waitUntilNetworkIdle() // Tunggu gambar loading selesai
-            ->pdf();
-
-        return response($pdfContent)
-            ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="ID-Card-' . $employee->nik . '.pdf"');
+        // Bungkus dalam collection biar logic-nya sama dengan batch
+        return $this->generateFpdf(collect([$employee]), 'ID-Card-' . $employee->nik . '.pdf');
     }
 
-    // 2. CETAK BANYAK
+    // 2. CETAK BANYAK (BATCH)
     public function printBatchIdCard(Request $request)
     {
         $request->validate([
@@ -157,20 +158,147 @@ class EmployeeController extends Controller
 
         $employees = Employee::whereIn('id', $request->employee_ids)->get();
 
-        $html = view('employees.id_card_pdf', compact('employees'))->render();
+        return $this->generateFpdf($employees, 'Batch-ID-Cards.pdf');
+    }
 
-        $pdfContent = Browsershot::html($html)
-            ->setNodeBinary('C:\Program Files\nodejs\node.exe')
-            ->npmRunPath('C:\Program Files\nodejs')
-            ->format('A4')
-            ->margins(5, 10, 5, 10)
-            ->showBackground()
-            ->waitUntilNetworkIdle() // Tunggu gambar loading selesai
-            ->pdf();
+    // --- CORE LOGIC FPDF ---
+    private function generateFpdf($employees, $filename)
+    {
+        // Setup Kertas A4 Portrait, Satuan Millimeter
+        $pdf = new FPDF('P', 'mm', 'A4');
+        $pdf->SetAutoPageBreak(false);
+        $pdf->SetMargins(0, 0, 0);
 
-        return response($pdfContent)
+        // Counter untuk posisi grid
+        $i = 0;
+        $cardsPerPage = 10; // 2 Kolom x 5 Baris = 10 Kartu
+
+        // Mulai Halaman Pertama
+        $pdf->AddPage();
+
+        foreach ($employees as $emp) {
+            // Cek apakah halaman penuh? Jika iya, tambah halaman baru
+            if ($i > 0 && $i % $cardsPerPage == 0) {
+                $pdf->AddPage();
+            }
+
+            // --- HITUNG KOORDINAT KARTU (X, Y) ---
+            // $indexInPage adalah urutan kartu di halaman saat ini (0 sampai 9)
+            $indexInPage = $i % $cardsPerPage;
+
+            // Kolom: Ganjil/Genap (0 atau 1)
+            $col = $indexInPage % 2;
+
+            // Baris: 0, 1, 2, 3, 4
+            $row = floor($indexInPage / 2);
+
+            // Rumus Matematika Posisi Absolut
+            $x = $this->startX + ($col * ($this->cardW + $this->gapX));
+            $y = $this->startY + ($row * ($this->cardH + $this->gapY));
+
+            // --- GAMBAR KARTU ---
+            $this->drawSingleCard($pdf, $x, $y, $emp);
+
+            $i++;
+        }
+
+        return response($pdf->Output('S'), 200)
             ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="Batch-ID-Cards.pdf"');
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+
+    // --- FUNGSI MENGGAMBAR 1 KARTU (Sesuai Layout CSS Lama) ---
+    private function drawSingleCard($pdf, $x, $y, $emp)
+    {
+        // 1. BACKGROUND IMAGE
+        $bgPath = public_path('img/card_bg.png');
+        if (file_exists($bgPath)) {
+            // Image(file, x, y, w, h)
+            $pdf->Image($bgPath, $x, $y, $this->cardW, $this->cardH);
+        } else {
+            // Backup jika gambar hilang: Kotak Putih bergaris
+            $pdf->Rect($x, $y, $this->cardW, $this->cardH);
+        }
+
+        // 2. JUDUL
+        $pdf->SetFont('Arial', 'B', 11);
+        $pdf->SetXY($x, $y + 4);
+        $pdf->Cell($this->cardW, 5, 'ID CARD PEKERJA', 0, 0, 'C');
+
+        // 3. GARIS BAWAH
+        $pdf->SetLineWidth(0.5);
+        $pdf->Line($x + 39, $y + 9, $x + 39 + 38, $y + 9);
+
+        // 4. FOTO
+        $photoPath = $emp->photo_path ? storage_path('app/public/' . $emp->photo_path) : null;
+
+        // Kotak frame foto
+        $pdf->Rect($x + 7, $y + 17, 17, 22);
+
+        if ($photoPath && file_exists($photoPath)) {
+            $pdf->Image($photoPath, $x + 7, $y + 17, 17, 22);
+        } else {
+            // Placeholder Text kalau tidak ada foto
+            $pdf->SetFont('Arial', '', 5);
+            $pdf->SetXY($x + 7, $y + 25);
+            $pdf->MultiCell(17, 3, "No\nPhoto", 0, 'C');
+        }
+
+        // 5. VALIDITY
+        $validUntil = Carbon::parse($emp->registration_date)->addYears(1)->format('d-M-y');
+        $pdf->SetFont('Arial', 'B', 5);
+        $pdf->SetXY($x + 5, $y + 40);
+        $pdf->MultiCell(21, 2.5, "Berlaku sampai\n" . $validUntil, 0, 'C');
+
+        // 6. DATA AREA (DENGAN AUTO-WRAP)
+        $labelX = $x + 36;
+        $valueX = $x + 36 + 16;
+        $currentY = $y + 11.5; // Start awal Y
+        $lineHeight = 3.2;
+        $valueWidth = 38; // Lebar maksimal area tulisan (biar gak nabrak kanan)
+
+        $pdf->SetFont('Arial', 'B', 6);
+
+        $dataRows = [
+            ['lbl' => 'NAMA', 'val' => strtoupper($emp->name)],
+            ['lbl' => 'NIK', 'val' => $emp->nik],
+            ['lbl' => 'Tgl. Lahir', 'val' => $emp->birth_date ? Carbon::parse($emp->birth_date)->format('d-M-Y') : '-'],
+            // Hapus substr, biarkan dia panjang agar kita tes wrapping-nya
+            ['lbl' => 'Alamat', 'val' => $emp->address ?? '-'],
+            ['lbl' => 'Kab/Kota', 'val' => $emp->regency ?? '-'],
+            ['lbl' => 'Provinsi', 'val' => $emp->province ?? '-'],
+            ['lbl' => 'Kontraktor', 'val' => $emp->contractor ? $emp->contractor->name : '-'],
+            ['lbl' => 'Departemen', 'val' => $emp->department ?? '-'],
+        ];
+
+        foreach ($dataRows as $row) {
+            // 1. Simpan posisi Y awal baris ini
+            $yStart = $currentY;
+
+            // 2. Print Label & Titik Dua (Kiri)
+            $pdf->SetXY($labelX, $yStart);
+            $pdf->Cell(16, $lineHeight, $row['lbl'], 0, 0, 'L');
+            $pdf->Cell(2, $lineHeight, ':', 0, 0, 'L');
+
+            // 3. Print Value (Kanan) menggunakan MultiCell
+            $pdf->SetXY($valueX, $yStart);
+            // Parameter: (Lebar, Tinggi per baris, Teks, Border, Align)
+            $pdf->MultiCell($valueWidth, $lineHeight, $row['val'], 0, 'L');
+
+            // 4. Hitung posisi Y baru
+            $yAfter = $pdf->GetY();
+            if ($yAfter > $yStart + $lineHeight) {
+                $currentY = $yAfter; // Kalau dia jadi 2 baris, ikut posisi terakhir
+            } else {
+                $currentY = $yStart + $lineHeight; // Kalau cuma 1 baris, paksa turun standar
+            }
+        }
+
+        // 7. EMERGENCY
+        $pdf->SetFont('Arial', 'B', 5);
+        // Hitung posisi dari kanan bawah kartu
+        $pdf->SetXY($x + $this->cardW - 40, $y + $this->cardH - 8);
+        $pdf->MultiCell(38, 2.5, "No. Darurat:\n0852-6703-3526 (HRD)\n0813-7327-3309 (Safety)", 0, 'R');
     }
 
     public function update(Request $request, $id)
