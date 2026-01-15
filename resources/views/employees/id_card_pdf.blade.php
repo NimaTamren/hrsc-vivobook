@@ -132,7 +132,6 @@
         // 1. Ambil path gambar background
         $pathBg = public_path('img/card_bg.png');
 
-        // 2. Cek apakah file ada untuk menghindari error
         $base64Bg = '';
         if (file_exists($pathBg)) {
             $typeBg = pathinfo($pathBg, PATHINFO_EXTENSION);

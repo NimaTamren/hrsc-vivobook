@@ -19,9 +19,9 @@ class EmployeeController extends Controller
     private $cardW = 85.6;  // Lebar Kartu
     private $cardH = 54;    // Tinggi Kartu
     private $gapX = 10;     // Jarak Antar Kolom
-    private $gapY = 5;      // Jarak Antar Baris
+    private $gapY = 2;      // Jarak Antar Baris
     private $startX = 10;   // Margin Kiri Kertas A4
-    private $startY = 10;   // Margin Atas Kertas A4
+    private $startY = 5;   // Margin Atas Kertas A4
 
     public function index(Request $request)
     {
@@ -161,7 +161,6 @@ class EmployeeController extends Controller
         return $this->generateFpdf($employees, 'Batch-ID-Cards.pdf');
     }
 
-    // --- CORE LOGIC FPDF ---
     private function generateFpdf($employees, $filename)
     {
         // Setup Kertas A4 Portrait, Satuan Millimeter
@@ -207,7 +206,7 @@ class EmployeeController extends Controller
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
-    // --- FUNGSI MENGGAMBAR 1 KARTU (Sesuai Layout CSS Lama) ---
+    //Print Card Function
     private function drawSingleCard($pdf, $x, $y, $emp)
     {
         // 1. BACKGROUND IMAGE
@@ -222,7 +221,7 @@ class EmployeeController extends Controller
 
         // 2. JUDUL
         $pdf->SetFont('Arial', 'B', 11);
-        $pdf->SetXY($x, $y + 4);
+        $pdf->SetXY($x + 15, $y + 4);
         $pdf->Cell($this->cardW, 5, 'ID CARD PEKERJA', 0, 0, 'C');
 
         // 3. GARIS BAWAH
@@ -232,7 +231,7 @@ class EmployeeController extends Controller
         // 4. FOTO
         $photoPath = $emp->photo_path ? storage_path('app/public/' . $emp->photo_path) : null;
 
-        // Kotak frame foto
+        // Frame FOTO
         $pdf->Rect($x + 7, $y + 17, 17, 22);
 
         if ($photoPath && file_exists($photoPath)) {
@@ -251,19 +250,18 @@ class EmployeeController extends Controller
         $pdf->MultiCell(21, 2.5, "Berlaku sampai\n" . $validUntil, 0, 'C');
 
         // 6. DATA AREA (DENGAN AUTO-WRAP)
-        $labelX = $x + 36;
-        $valueX = $x + 36 + 16;
+        $labelX = $x + 33;
+        $valueX = $x + 33 + 16;
         $currentY = $y + 11.5; // Start awal Y
         $lineHeight = 3.2;
-        $valueWidth = 38; // Lebar maksimal area tulisan (biar gak nabrak kanan)
+        $valueWidth = 34; // Lebar maksimal area tulisan (biar gak nabrak kanan)
 
-        $pdf->SetFont('Arial', 'B', 6);
+        $pdf->SetFont('Arial', 'B', 5.5);
 
         $dataRows = [
             ['lbl' => 'NAMA', 'val' => strtoupper($emp->name)],
             ['lbl' => 'NIK', 'val' => $emp->nik],
             ['lbl' => 'Tgl. Lahir', 'val' => $emp->birth_date ? Carbon::parse($emp->birth_date)->format('d-M-Y') : '-'],
-            // Hapus substr, biarkan dia panjang agar kita tes wrapping-nya
             ['lbl' => 'Alamat', 'val' => $emp->address ?? '-'],
             ['lbl' => 'Kab/Kota', 'val' => $emp->regency ?? '-'],
             ['lbl' => 'Provinsi', 'val' => $emp->province ?? '-'],
@@ -297,8 +295,8 @@ class EmployeeController extends Controller
         // 7. EMERGENCY
         $pdf->SetFont('Arial', 'B', 5);
         // Hitung posisi dari kanan bawah kartu
-        $pdf->SetXY($x + $this->cardW - 40, $y + $this->cardH - 8);
-        $pdf->MultiCell(38, 2.5, "No. Darurat:\n0852-6703-3526 (HRD)\n0813-7327-3309 (Safety)", 0, 'R');
+        $pdf->SetXY($x + $this->cardW - 42, $y + $this->cardH - 8);
+        $pdf->MultiCell(40, 2.5, "No. Darurat:\n0852-6703-3526 (HRD)\n0813-7327-3309 (Safety)", 0, 'R');
     }
 
     public function update(Request $request, $id)
