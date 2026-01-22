@@ -20,7 +20,6 @@
                     </div>
                 </div>
 
-                {{-- INFO CARA BACA --}}
                 <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 text-sm text-blue-700">
                     <p><strong>Tips:</strong> Kolom yang berwarna <span
                             class="bg-yellow-100 px-1 border border-yellow-300">kuning</span> menandakan harga tersebut

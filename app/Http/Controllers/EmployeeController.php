@@ -9,6 +9,7 @@ use App\Models\Province;
 use App\Models\Regency;
 use App\Models\District;
 use App\Http\Requests\StoreEmployeeRequest;
+use App\Services\InternalApiService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use FPDF;
@@ -58,12 +59,41 @@ class EmployeeController extends Controller
 
     public function create()
     {
-        $contractors = Contractor::select('id', 'name')->orderBy('name')->get();
-        $positions = Employee::whereNotNull('position')->distinct()->pluck('position');
-        $pics = Employee::whereNotNull('pic')->distinct()->pluck('pic');
-        $groupLeaders = Employee::whereNotNull('group_leader')->distinct()->pluck('group_leader');
-        $provinces = Province::all();
-        $latestEmployees = Employee::with('contractor')->latest()->take(50)->get();
+        // 1. PANGGIL API SERVICE
+        $api = new \App\Services\InternalApiService();
+
+        // --- SYNC VENDOR (SIMPLE & RAW) ---
+        $vendorsApi = $api->getVendors();
+
+        if (!empty($vendorsApi)) {
+            foreach ($vendorsApi as $v) {
+                // KITA SIMPAN APA ADANYA (Sesuai Arahan Atasan)
+                // "Gunungdjati, PT" tetap disimpan "Gunungdjati, PT"
+                \App\Models\Contractor::updateOrCreate(
+                    ['code' => $v['kode_vendor']],
+                    [
+                        'name'    => $v['nama_vendor'], // <-- Ambil mentah, gak usah diubah
+                        'address' => $v['alamat'],
+                        'owner'   => '-'
+                    ]
+                );
+            }
+        }
+
+        // Ambil data Kontraktor dari DB Lokal
+        $contractors = \App\Models\Contractor::orderBy('name')->get();
+
+
+        // --- AMBIL DATA PIC ---
+        $picsApi = $api->getSupervisors();
+
+        // Kirim data Array murni ke View
+        $pics = collect($picsApi)->sortBy('nama')->values()->all();
+
+        // Data pendukung lain
+        $positions = \App\Models\Employee::whereNotNull('position')->distinct()->pluck('position');
+        $groupLeaders = \App\Models\Employee::whereNotNull('group_leader')->distinct()->pluck('group_leader');
+        $provinces = \App\Models\Province::all();
 
         return view('employees.create', compact(
             'contractors',

@@ -100,3 +100,15 @@ Backlog (Bug Fixes):
 [ID Card] Fix bug checkbox hilang saat pagination (State Management/Session).
 
 [ID Card] Tambah Filter by "Kontraktor".
+
+TO DO LIST:
+1. Registrasi - kolom vendor rombongan dan PIC Sudah link ke system internal belum? (nanti dikirim api key tinggal sambungin)
+2. Registrasi - Tambah kan validasi facerecognation (mandatory) akan muncul sugest foto tenaga yang status aktif dan mirip, untuk bisa lanjut perlu tekan tombol verifikasi (khusus kalau ada kemiripan)
+                Flow: Menu khusus facial recognition -> Cek database -> Tunjukin output (Ada yang mirip ga di database / wajah ini sudah pernah buat akun belum?)
+3. Permit - saat search nama munculkan nama vendornya juga untuk filtrasi nama yang sama
+4. Permit - form detail izin untuk category resign dan mangkir, otomatis tipe suratnya keluar tanpa Kembali. untuk category lainnya berarti keluar sementara
+5. Permit - Masing-masin cetakan surat yang di print buatkan auto generate number
+6. Permit - Riwayat print dimunculkan per nomor surat dan tanggal terbit. bisa lihat Riwayat keselurahan dan buatkan paging table
+7. tambahkan tombol Kembali kehalaman utaman yang mudah dimengerti user
+8. tambahkan menu user management untuk login multi user dan role
+9. Klaim Tranport - buat seperti permit, jadi tiap surat claim yang tergenerate punya nomor sendiri yang dibuat secara otomatis
