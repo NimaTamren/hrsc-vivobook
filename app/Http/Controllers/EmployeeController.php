@@ -16,7 +16,7 @@ use FPDF;
 
 class EmployeeController extends Controller
 {
-    // --- KONFIGURASI UKURAN KARTU & KERTAS (DALAM MM) ---
+    // --- KONFIGURASI UKURAN KARTU & KERTAS ---
     private $cardW = 85.6;  // Lebar Kartu
     private $cardH = 54;    // Tinggi Kartu
     private $gapX = 10;     // Jarak Antar Kolom
@@ -67,12 +67,10 @@ class EmployeeController extends Controller
 
         if (!empty($vendorsApi)) {
             foreach ($vendorsApi as $v) {
-                // KITA SIMPAN APA ADANYA (Sesuai Arahan Atasan)
-                // "Gunungdjati, PT" tetap disimpan "Gunungdjati, PT"
                 \App\Models\Contractor::updateOrCreate(
                     ['code' => $v['kode_vendor']],
                     [
-                        'name'    => $v['nama_vendor'], // <-- Ambil mentah, gak usah diubah
+                        'name'    => $v['nama_vendor'],
                         'address' => $v['alamat'],
                         'owner'   => '-'
                     ]
@@ -84,11 +82,16 @@ class EmployeeController extends Controller
         $contractors = \App\Models\Contractor::orderBy('name')->get();
 
 
-        // --- AMBIL DATA PIC ---
+        // --- AMBIL DATA PIC (SUPERVISOR) ---
         $picsApi = $api->getSupervisors();
 
-        // Kirim data Array murni ke View
+        // Format data menjadi Array murni dan urutkan berdasarkan nama
+        // Kita gunakan values()->all() agar indeks array di-reset (0, 1, 2...)
         $pics = collect($picsApi)->sortBy('nama')->values()->all();
+
+        // CATATAN PENTING:
+        // Baris dd($pics) SUDAH DIHAPUS. 
+        // Sekarang program akan lanjut me-load View di bawah ini.
 
         // Data pendukung lain
         $positions = \App\Models\Employee::whereNotNull('position')->distinct()->pluck('position');

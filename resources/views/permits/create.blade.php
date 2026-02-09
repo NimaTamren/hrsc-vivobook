@@ -5,7 +5,7 @@
         </h2>
     </x-slot>
 
-    {{-- MODAL FILTER KONTRAKTOR --}}
+    {{-- MODAL BROWSING (Hanya Tampil Jika Kontraktor Sudah Dipilih) --}}
     <div id="modal-contractor" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title"
         role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -15,38 +15,26 @@
             <div
                 class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                 <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4" id="modal-title">Pilih Dari Database
-                        Kontraktor</h3>
+                    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4" id="modal-title">
+                        List Pegawai: <span id="modal_vendor_name" class="font-bold text-indigo-600">...</span>
+                    </h3>
 
-                    <div class="grid grid-cols-1 gap-4 mb-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Kontraktor</label>
-                            <select id="modal_contractor_select" onchange="loadContractorEmployees()"
-                                class="w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="">-- Pilih --</option>
-                                @foreach ($contractors as $c)
-                                    <option value="{{ $c->id }}">{{ $c->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        {{-- REVISI: TUJUAN UNTUK BATCH INI --}}
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Tujuan (Untuk Batch Ini)</label>
-                            <select id="modal_destination_select" class="w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="">-- Pilih Tujuan --</option>
-                                @foreach ($regencies as $regency)
-                                    <option value="{{ $regency->name }}">{{ $regency->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tujuan (Untuk Batch Ini)</label>
+                        <select id="modal_destination_select" class="w-full border-gray-300 rounded-md shadow-sm">
+                            <option value="">-- Pilih Tujuan --</option>
+                            @foreach ($regencies as $regency)
+                                <option value="{{ $regency->name }}">{{ $regency->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div class="max-h-60 overflow-y-auto border rounded-md">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase"><input
-                                            type="checkbox" onclick="toggleModalCheck(this)"></th>
+                                    <th class="px-3 py-2 text-left w-10"><input type="checkbox"
+                                            onclick="toggleModalCheck(this)"></th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Nama
                                     </th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">NIK/ID
@@ -55,8 +43,7 @@
                             </thead>
                             <tbody id="modal_employee_list" class="bg-white divide-y divide-gray-200 text-sm">
                                 <tr>
-                                    <td colspan="3" class="px-3 py-2 text-center text-gray-400">Pilih kontraktor
-                                        dulu...</td>
+                                    <td colspan="3" class="px-3 py-2 text-center text-gray-400">Loading...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -79,19 +66,6 @@
     <div class="py-6 md:py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 px-4 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-sm">
-                    <p class="font-bold">Berhasil!</p>
-                    <p>{{ session('success') }}</p>
-                </div>
-            @endif
-            @if (session('error'))
-                <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-sm">
-                    <p class="font-bold">Error!</p>
-                    <p>{{ session('error') }}</p>
-                </div>
-            @endif
-
             <form action="{{ route('permits.store') }}" method="POST" id="permitForm">
                 @csrf
                 <input type="hidden" name="participants" id="participants_json">
@@ -108,6 +82,18 @@
                                 Identitas Tenaga Kerja
                             </h3>
 
+                            <div class="mb-4">
+                                <label class="block font-bold text-xs text-gray-700 uppercase mb-1">Pilih Vendor
+                                    (Wajib)</label>
+                                <select id="main_contractor_id" onchange="onVendorChange()"
+                                    class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg p-2 font-bold text-gray-800">
+                                    <option value="">-- Pilih Vendor Dulu --</option>
+                                    @foreach ($contractors as $c)
+                                        <option value="{{ $c->id }}">{{ $c->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
                             <div class="flex bg-gray-100 p-1 rounded-lg mb-4">
                                 <button type="button" onclick="switchMode('registered')" id="btn-reg"
                                     class="flex-1 py-2 rounded-md bg-white shadow text-indigo-700 font-bold text-sm transition-all">Scan
@@ -122,24 +108,25 @@
                                     ID</label>
                                 <div class="flex gap-2">
                                     <div class="relative w-full">
-                                        <input type="text" id="nik_input"
-                                            class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg p-3 text-lg font-bold"
-                                            placeholder="Ketik..." autocomplete="off">
+                                        <input type="text" id="nik_input" disabled
+                                            class="w-full bg-gray-100 border-gray-300 rounded-lg p-3 text-lg font-bold cursor-not-allowed"
+                                            placeholder="Pilih Vendor dulu..." autocomplete="off">
                                         <ul id="suggestion-list"
                                             class="absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto hidden">
                                         </ul>
                                     </div>
-                                    <button type="button" onclick="openModal()"
-                                        class="bg-gray-100 hover:bg-gray-200 text-gray-600 px-3 rounded-lg border border-gray-300"
-                                        title="Cari per Kontraktor">📂</button>
+                                    <button type="button" onclick="openModal()" id="btn-browse" disabled
+                                        class="bg-gray-100 text-gray-400 px-3 rounded-lg border border-gray-300 cursor-not-allowed"
+                                        title="Lihat List Pegawai Vendor Ini">📂</button>
                                 </div>
                             </div>
 
                             <div id="input-guest" class="hidden">
                                 <label class="block font-medium text-xs text-gray-500 uppercase mb-1">Nama Lengkap
                                     Tamu</label>
-                                <input type="text" id="guest_input" class="w-full border-gray-300 rounded-lg p-3"
-                                    placeholder="Masukkan nama...">
+                                <input type="text" id="guest_input" disabled
+                                    class="w-full bg-gray-100 border-gray-300 rounded-lg p-3 cursor-not-allowed"
+                                    placeholder="Pilih Vendor dulu...">
                             </div>
 
                             <div id="scan-preview"
@@ -158,13 +145,15 @@
                             <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
                                 <span
                                     class="bg-green-100 text-green-700 w-8 h-8 flex items-center justify-center rounded-full mr-2 text-sm">2</span>
-                                Detail Izin (Perorangan)
+                                Detail Izin
                             </h3>
 
                             <div class="space-y-3">
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Kategori</label>
-                                    <select id="input_category" class="w-full border-gray-300 rounded-lg mt-1">
+                                    {{-- REVISI: TAMBAHKAN ONCHANGE --}}
+                                    <select id="input_category" onchange="autoUpdateType()"
+                                        class="w-full border-gray-300 rounded-lg mt-1">
                                         <option value="Izin">Izin Pribadi</option>
                                         <option value="Sakit">Sakit</option>
                                         <option value="Dinas">Dinas Kantor</option>
@@ -173,8 +162,6 @@
                                         <option value="Mangkir">Mangkir / Kabur</option>
                                     </select>
                                 </div>
-
-                                {{-- REVISI: TUJUAN PINDAH KE SINI --}}
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Tujuan
                                         (Kabupaten)</label>
@@ -186,7 +173,6 @@
                                         @endforeach
                                     </select>
                                 </div>
-
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Keterangan
                                         (Opsional)</label>
@@ -206,7 +192,6 @@
                                     </svg>
                                     MASUKKAN KE DAFTAR
                                 </button>
-
                                 <div id="btn-update-group" class="hidden flex gap-2">
                                     <button type="button" onclick="cancelEdit()"
                                         class="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 font-bold py-3 rounded-lg">Batal</button>
@@ -216,50 +201,48 @@
                                 </div>
                             </div>
                         </div>
-
                     </div>
 
                     {{-- PANEL KANAN: TABEL SURAT JALAN --}}
                     <div class="lg:col-span-2">
                         <div class="bg-white p-5 rounded-xl shadow-lg border border-gray-200">
 
-                            {{-- HEADER SURAT (GLOBAL) --}}
                             <div
                                 class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
                                 <div class="md:col-span-2">
-                                    <h4 class="font-bold text-gray-700 mb-2 border-b pb-1">Setting Surat Jalan (Global)
+                                    <h4 class="font-bold text-gray-700 mb-2 border-b pb-1">Setting Surat Jalan
                                     </h4>
                                 </div>
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Kontraktor
-                                        (Auto)</label>
-                                    <input type="text" name="contractor_name" id="header_contractor" required
-                                        class="w-full bg-white border-gray-300 rounded-lg mt-1"
-                                        placeholder="Isi otomatis...">
+                                    </label>
+                                    <input type="text" name="contractor_name" id="header_contractor" readonly
+                                        class="w-full bg-gray-100 border-gray-300 rounded-lg mt-1 cursor-not-allowed">
                                 </div>
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Departemen
-                                        (Auto)</label>
+                                    </label>
                                     <input type="text" name="department" id="header_dept"
                                         class="w-full bg-white border-gray-300 rounded-lg mt-1">
                                 </div>
                                 <div>
                                     <label class="block font-medium text-xs text-gray-500 uppercase">Lokasi
-                                        (Auto)</label>
+                                    </label>
                                     <input type="text" name="office_location" id="header_office"
                                         class="w-full bg-white border-gray-300 rounded-lg mt-1">
                                 </div>
                                 <div class="md:col-span-2">
-                                    <label class="block font-medium text-xs text-gray-500 uppercase">Tipe Surat</label>
-                                    <select name="type" required
-                                        class="w-full border-gray-300 rounded-lg mt-1 bg-yellow-50">
+                                    <label class="block font-medium text-xs text-gray-500 uppercase">Tipe Surat
+                                    </label>
+                                    {{-- REVISI: TAMBAHKAN ID "header_type" --}}
+                                    <select name="type" id="header_type" required
+                                        class="w-full border-gray-300 rounded-lg mt-1 bg-yellow-50 font-bold text-indigo-900 transition-colors duration-500">
                                         <option value="Keluar Kembali">Keluar Kembali (Sementara)</option>
                                         <option value="Keluar Selamanya">Keluar Selamanya (Resign/PHK)</option>
                                     </select>
                                 </div>
                             </div>
 
-                            {{-- TABEL LIVE PREVIEW --}}
                             <h3 class="font-bold text-gray-800 mb-2 flex justify-between items-center">
                                 <span>Preview Daftar Rombongan</span>
                                 <span id="count-badge" class="bg-red-500 text-white text-xs px-2 py-1 rounded">0
@@ -274,9 +257,9 @@
                                             <th class="px-3 py-2 text-left">Nama</th>
                                             <th class="px-3 py-2 text-left">Dept.</th>
                                             <th class="px-3 py-2 text-left">Kontraktor</th>
-                                            <th class="px-3 py-2 text-left">Tujuan</th>
+                                            <th class="px-3 py-2 text-left bg-yellow-600 text-white">Tujuan</th>
                                             <th class="px-3 py-2 text-left">Ket.</th>
-                                            <th class="px-3 py-2 text-center">Aksi</th>
+                                            <th class="px-2 py-2 text-center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="cart-table-body" class="bg-white divide-y divide-gray-200">
@@ -294,33 +277,43 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none"
                                         viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                            d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                                     </svg>
                                     CETAK SURAT JALAN
                                 </button>
                             </div>
                         </div>
                     </div>
-
                 </div>
             </form>
 
+            {{-- TABEL RIWAYAT LENGKAP DENGAN PAGINATION --}}
             <div class="bg-white overflow-hidden shadow-sm rounded-lg p-6 mt-8">
-                <h3 class="text-lg font-bold text-gray-800 mb-4">📋 Riwayat Hari Ini</h3>
+                <div class="flex justify-between items-center mb-4">
+                    {{-- Ubah Judul --}}
+                    <h3 class="text-lg font-bold text-gray-800">📋 Riwayat Surat Jalan</h3>
+                </div>
+
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200 text-sm">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-4 py-3 text-left font-bold text-gray-500">Jam</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-500">Jam & Tanggal</th>
                                 <th class="px-4 py-3 text-left font-bold text-gray-500">Kontraktor</th>
                                 <th class="px-4 py-3 text-left font-bold text-gray-500">Jml</th>
                                 <th class="px-4 py-3 text-left font-bold text-gray-500">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
-                            @forelse($todayPermits as $permit)
+                            {{-- Ganti variable jadi $permitHistory --}}
+                            @forelse($permitHistory as $permit)
                                 <tr>
-                                    <td class="px-4 py-3">{{ $permit->created_at->format('H:i') }}</td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-bold text-gray-800">{{ $permit->created_at->format('H:i') }}
+                                        </div>
+                                        <div class="text-xs text-gray-500">{{ $permit->created_at->format('d M Y') }}
+                                        </div>
+                                    </td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-gray-900">{{ $permit->contractor_name }}</div>
                                         <div class="text-xs text-gray-500">{{ $permit->letter_reference }}</div>
@@ -329,32 +322,113 @@
                                             class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full font-bold">{{ $permit->total_people }}</span>
                                     </td>
                                     <td class="px-4 py-3">
-                                        <a href="{{ route('permits.print', $permit->letter_reference) }}"
+                                        {{-- Update link cetak ke route baru --}}
+                                        <a href="{{ route('permits.print', ['ref' => $permit->letter_reference]) }}"
                                             target="_blank"
-                                            class="text-indigo-600 font-bold hover:underline">Cetak</a>
+                                            class="text-indigo-600 font-bold hover:underline bg-indigo-50 px-3 py-1 rounded">Cetak</a>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-4 py-3 text-center text-gray-400">Belum ada data hari
-                                        ini.</td>
+                                    <td colspan="4" class="px-4 py-3 text-center text-gray-400">Belum ada riwayat
+                                        surat jalan.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
+
+                {{-- TOMBOL PAGINATION (Page 1, 2, 3...) --}}
+                <div class="mt-4 px-4">
+                    {{ $permitHistory->links() }}
+                </div>
             </div>
         </div>
     </div>
 
-    {{-- SCRIPT JAVASCRIPT FINAL (DENGAN SWEETALERT) --}}
-    {{-- SCRIPT JAVASCRIPT REVISI (RESET FORM FULL) --}}
     <script>
         let participants = [];
         let currentMode = 'registered';
         let editingIndex = null;
 
-        // 1. SWITCH MODE
+        // --- NEW FUNCTION: AUTO UPDATE TIPE SURAT ---
+        function autoUpdateType() {
+            const category = document.getElementById('input_category').value;
+            const typeSelect = document.getElementById('header_type');
+
+            // Logika: Jika Resign/Mangkir -> Keluar Selamanya
+            // Jika lainnya -> Keluar Kembali
+            if (category === 'Resign' || category === 'Mangkir') {
+                typeSelect.value = 'Keluar Selamanya';
+                // Visual Feedback (Opsional: Ubah warna background sebentar)
+                typeSelect.classList.add('bg-red-100', 'text-red-900');
+                typeSelect.classList.remove('bg-yellow-50', 'text-indigo-900');
+            } else {
+                typeSelect.value = 'Keluar Kembali';
+                // Reset warna
+                typeSelect.classList.remove('bg-red-100', 'text-red-900');
+                typeSelect.classList.add('bg-yellow-50', 'text-indigo-900');
+            }
+        }
+
+        // 1. VENDOR CHANGE LISTENER
+        function onVendorChange() {
+            const vendorSelect = document.getElementById('main_contractor_id');
+            const vendorName = vendorSelect.options[vendorSelect.selectedIndex].text;
+            const vendorId = vendorSelect.value;
+
+            const nikInput = document.getElementById('nik_input');
+            const guestInput = document.getElementById('guest_input');
+            const btnBrowse = document.getElementById('btn-browse');
+            const headerContractor = document.getElementById('header_contractor');
+
+            if (vendorId) {
+                nikInput.disabled = false;
+                nikInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                nikInput.placeholder = "Ketik nama/NIK...";
+
+                guestInput.disabled = false;
+                guestInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                guestInput.placeholder = "Masukkan nama...";
+
+                btnBrowse.disabled = false;
+                btnBrowse.classList.remove('bg-gray-100', 'text-gray-400', 'cursor-not-allowed');
+                btnBrowse.classList.add('bg-gray-200', 'text-gray-600', 'hover:bg-gray-300');
+
+                headerContractor.value = vendorName;
+
+                if (participants.length > 0) {
+                    Swal.fire({
+                        title: 'Ganti Vendor?',
+                        text: "Mengganti vendor akan menghapus daftar peserta saat ini.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Reset',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            participants = [];
+                            refreshTableUI();
+                        }
+                    });
+                }
+            } else {
+                nikInput.disabled = true;
+                nikInput.value = '';
+                nikInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+
+                guestInput.disabled = true;
+                guestInput.value = '';
+                guestInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+
+                btnBrowse.disabled = true;
+                btnBrowse.classList.add('bg-gray-100', 'text-gray-400', 'cursor-not-allowed');
+
+                headerContractor.value = '';
+            }
+        }
+
+        // 2. SWITCH MODE
         function switchMode(mode) {
             currentMode = mode;
             const btnReg = document.getElementById('btn-reg');
@@ -362,7 +436,6 @@
             const divReg = document.getElementById('input-registered');
             const divGuest = document.getElementById('input-guest');
 
-            // Saat switch mode, kita bersihkan inputan ID/Nama saja
             document.getElementById('nik_input').value = '';
             document.getElementById('scan-preview').classList.add('hidden');
             document.getElementById('guest_input').value = '';
@@ -374,7 +447,8 @@
                 btnGuest.classList.add('text-gray-500');
                 divReg.classList.remove('hidden');
                 divGuest.classList.add('hidden');
-                setTimeout(() => document.getElementById('nik_input').focus(), 100);
+                if (!document.getElementById('nik_input').disabled)
+                    setTimeout(() => document.getElementById('nik_input').focus(), 100);
             } else {
                 btnGuest.classList.add('bg-white', 'shadow', 'text-indigo-700');
                 btnGuest.classList.remove('text-gray-500');
@@ -382,29 +456,42 @@
                 btnReg.classList.add('text-gray-500');
                 divReg.classList.add('hidden');
                 divGuest.classList.remove('hidden');
-                setTimeout(() => document.getElementById('guest_input').focus(), 100);
+                if (!document.getElementById('guest_input').disabled)
+                    setTimeout(() => document.getElementById('guest_input').focus(), 100);
             }
-
-            // Jika sedang tidak edit, kita reset tombol aksi
             if (editingIndex === null) cancelEdit();
         }
 
-        // 2. AUTOCOMPLETE SEARCH
+        // 3. AUTOCOMPLETE SEARCH
         const nikInput = document.getElementById('nik_input');
         const suggestionList = document.getElementById('suggestion-list');
         let debounceTimer;
 
+        // A. EVENT SAAT NGETIK (INPUT)
         nikInput.addEventListener('input', function() {
-            clearTimeout(debounceTimer);
             const query = this.value;
+            // Hapus batasan length < 2 agar 1 huruf pun bisa search
+            performSearch(query);
+        });
 
-            if (query.length < 2) {
-                suggestionList.classList.add('hidden');
-                return;
-            }
+        // B. EVENT SAAT KLIK KOLOM (FOCUS) -> Munculkan list walau belum ngetik
+        nikInput.addEventListener('focus', function() {
+            const query = this.value;
+            // Jika kosong, cari semua (berdasarkan vendor). Jika ada isi, cari sesuai isi.
+            performSearch(query);
+        });
+
+        // C. FUNGSI PENCARIAN TERPUSAT
+        function performSearch(query) {
+            clearTimeout(debounceTimer);
+            const vendorId = document.getElementById('main_contractor_id').value;
+
+            // Jangan cari kalau vendor belum dipilih
+            if (!vendorId) return;
 
             debounceTimer = setTimeout(() => {
-                fetch(`{{ route('permits.search') }}?query=${query}`)
+                // Query string bisa kosong, controller sudah kita update untuk handle ini
+                fetch(`{{ route('permits.search') }}?query=${query}&contractor_id=${vendorId}`)
                     .then(res => res.json())
                     .then(data => {
                         suggestionList.innerHTML = '';
@@ -413,19 +500,26 @@
                             data.forEach(emp => {
                                 let li = document.createElement('li');
                                 li.className =
-                                    "px-4 py-2 hover:bg-gray-100 cursor-pointer border-b last:border-0";
-                                li.innerHTML =
-                                    `<strong>${emp.name}</strong> <span class="text-xs text-gray-500">(${emp.no_id || emp.nik})</span>`;
+                                    "px-4 py-2 hover:bg-gray-100 cursor-pointer border-b last:border-0 text-sm";
+                                // Highlight text yang cocok (Opsional, biar keren)
+                                li.innerHTML = `
+                                    <div class="font-bold text-gray-800">${emp.name}</div>
+                                    <div class="text-xs text-gray-500">${emp.no_id || emp.nik}</div>
+                                `;
                                 li.onclick = () => selectSuggestion(emp.nik);
                                 suggestionList.appendChild(li);
                             });
                         } else {
-                            suggestionList.classList.add('hidden');
+                            // Opsional: Tampilkan pesan jika tidak ada hasil
+                            suggestionList.innerHTML =
+                                '<li class="px-4 py-2 text-sm text-gray-400 italic">Tidak ditemukan...</li>';
+                            suggestionList.classList.remove('hidden');
                         }
                     });
             }, 300);
-        });
+        }
 
+        // Sembunyikan dropdown kalau klik di luar
         document.addEventListener('click', function(e) {
             if (!nikInput.contains(e.target) && !suggestionList.contains(e.target)) {
                 suggestionList.classList.add('hidden');
@@ -439,6 +533,7 @@
         }
 
         async function fetchEmployeeData(nik) {
+            const vendorId = document.getElementById('main_contractor_id').value;
             try {
                 const response = await fetch('{{ route('permits.check') }}', {
                     method: 'POST',
@@ -447,7 +542,8 @@
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
                     body: JSON.stringify({
-                        nik: nik
+                        nik: nik,
+                        contractor_id: vendorId
                     })
                 });
                 const result = await response.json();
@@ -463,12 +559,8 @@
 
                     document.getElementById('scan-preview').classList.remove('hidden');
 
-                    const headerContractor = document.getElementById('header_contractor');
-                    if (headerContractor.value === '') {
-                        headerContractor.value = result.data.contractor || '';
-                        document.getElementById('header_dept').value = result.data.department || '';
-                        document.getElementById('header_office').value = result.data.office_location || '';
-                    }
+                    document.getElementById('header_dept').value = result.data.department || '';
+                    document.getElementById('header_office').value = result.data.office_location || '';
 
                     const Toast = Swal.mixin({
                         toast: true,
@@ -484,9 +576,9 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Tidak Ditemukan',
-                        text: 'Data Pegawai tidak ada di database.',
-                        timer: 2000,
+                        title: 'Gagal',
+                        text: result.message || 'Data tidak ditemukan.',
+                        timer: 2500,
                         showConfirmButton: false
                     });
                 }
@@ -502,16 +594,17 @@
             }
         });
 
-
-        // 3. CART MANAGEMENT
+        // 4. CART MANAGEMENT
         function addToCart() {
             let personData = {};
-
             const dest = document.getElementById('input_destination').value;
             if (!dest) {
                 Swal.fire('Pilih Tujuan', 'Harap pilih kota tujuan terlebih dahulu.', 'warning');
                 return;
             }
+
+            const vendorSelect = document.getElementById('main_contractor_id');
+            const vendorName = vendorSelect.options[vendorSelect.selectedIndex].text;
 
             if (currentMode === 'registered') {
                 const dataString = document.getElementById('temp_emp_id').value;
@@ -533,7 +626,7 @@
                     type: 'registered',
                     dept_snap: data.department || '-',
                     loc_snap: data.office_location || '-',
-                    cont_snap: data.contractor || '-'
+                    cont_snap: vendorName
                 };
             } else {
                 const name = document.getElementById('guest_input').value;
@@ -550,7 +643,7 @@
                     type: 'guest',
                     dept_snap: '-',
                     loc_snap: '-',
-                    cont_snap: '-'
+                    cont_snap: vendorName
                 };
             }
 
@@ -572,15 +665,12 @@
                 title: 'Berhasil ditambahkan'
             });
 
-            // SETELAH ADD, RESET SEMUA INPUT
             resetFormInputs();
         }
 
         function updateCartItem() {
             if (editingIndex === null) return;
-
             let p = participants[editingIndex];
-
             p.permission_category = document.getElementById('input_category').value;
             p.notes = document.getElementById('input_notes').value;
             p.destination = document.getElementById('input_destination').value;
@@ -596,7 +686,6 @@
             }
 
             participants[editingIndex] = p;
-
             refreshTableUI();
             Swal.fire({
                 icon: 'success',
@@ -605,67 +694,44 @@
                 timer: 1500,
                 showConfirmButton: false
             });
-
-            // SETELAH UPDATE, KEMBALI KE MODE AWAL (RESET FORM)
             cancelEdit();
         }
 
         function editItem(index) {
             editingIndex = index;
             let p = participants[index];
-
             document.getElementById('input_category').value = p.permission_category;
             document.getElementById('input_notes').value = p.notes;
             document.getElementById('input_destination').value = p.destination;
+
+            // Trigger manual auto update type saat edit
+            autoUpdateType();
 
             if (p.type === 'registered') {
                 switchMode('registered');
                 document.getElementById('prev_name').innerText = p.name;
                 document.getElementById('prev_id').innerText = "ID: " + p.identifier;
                 document.getElementById('scan-preview').classList.remove('hidden');
-                // Isi hidden input agar validasi addToCart tidak error kalau user salah klik
-                // Tapi logika Add/Update dipisah indexnya, jadi aman.
             } else {
                 switchMode('guest');
                 document.getElementById('guest_input').value = p.name;
             }
-
             document.getElementById('btn-add-list').classList.add('hidden');
             document.getElementById('btn-update-group').classList.remove('hidden');
-
             refreshTableUI();
             document.getElementById('permitForm').scrollIntoView({
                 behavior: 'smooth'
             });
         }
 
-        // --- FUNGSI RESET FORM (DIPERBAIKI) ---
-        function resetFormInputs() {
-            // 1. Reset Identitas
-            document.getElementById('nik_input').value = '';
-            document.getElementById('guest_input').value = '';
-            document.getElementById('temp_emp_id').value = '';
-            document.getElementById('scan-preview').classList.add('hidden');
-
-            // 2. Reset Detail Izin (INI YANG KAMU MINTA)
-            document.getElementById('input_notes').value = '';
-            document.getElementById('input_destination').value = ''; // Reset Tujuan
-            document.getElementById('input_category').value = 'Izin'; // Reset ke Default
-
-            // 3. Fokus balik
-            if (currentMode === 'registered') document.getElementById('nik_input').focus();
-        }
-
-        // --- FUNGSI CANCEL EDIT ---
         function cancelEdit() {
             editingIndex = null;
-            resetFormInputs(); // Bersihkan form
+            resetFormInputs();
             document.getElementById('btn-add-list').classList.remove('hidden');
             document.getElementById('btn-update-group').classList.add('hidden');
-            refreshTableUI(); // Hilangkan highlight kuning
+            refreshTableUI();
         }
 
-        // --- FUNGSI HAPUS (MODIFIED) ---
         function removeFromCart(index) {
             Swal.fire({
                 title: 'Hapus data ini?',
@@ -680,23 +746,30 @@
                 if (result.isConfirmed) {
                     participants.splice(index, 1);
                     refreshTableUI();
-
-                    // JIKA SEDANG MENGEDIT ITEM YANG DIHAPUS, RESET FORM!
                     if (editingIndex === index) {
                         cancelEdit();
                     } else {
-                        // Kalau hapus item lain pun, sebaiknya form di-reset 
-                        // supaya search box kosong dan siap scan lagi (sesuai request kamu)
                         resetFormInputs();
                     }
-
-                    Swal.fire(
-                        'Terhapus!',
-                        'Data berhasil dihapus.',
-                        'success'
-                    )
+                    Swal.fire('Terhapus!', 'Data berhasil dihapus.', 'success')
                 }
             })
+        }
+
+        function resetFormInputs() {
+            document.getElementById('nik_input').value = '';
+            document.getElementById('guest_input').value = '';
+            document.getElementById('temp_emp_id').value = '';
+            document.getElementById('scan-preview').classList.add('hidden');
+            document.getElementById('input_notes').value = '';
+            document.getElementById('input_destination').value = '';
+            document.getElementById('input_category').value = 'Izin';
+
+            // Kembalikan tipe surat ke default jika reset form (Opsional, tapi bagus untuk UX)
+            autoUpdateType();
+
+            if (currentMode === 'registered' && !document.getElementById('nik_input').disabled)
+                document.getElementById('nik_input').focus();
         }
 
         function refreshTableUI() {
@@ -704,13 +777,10 @@
             const countBadge = document.getElementById('count-badge');
             const hiddenInput = document.getElementById('participants_json');
 
-            const headCont = document.getElementById('header_contractor').value || '-';
             const headDept = document.getElementById('header_dept').value || '-';
             const headLoc = document.getElementById('header_office').value || '-';
 
             const tableHead = document.querySelector('#cart-table-body').closest('table').querySelector('thead');
-
-            // REVISI 1: Hapus class 'bg-yellow-600' di Header Tujuan
             tableHead.innerHTML = `
                 <tr class="bg-gray-800 text-white">
                     <th class="px-2 py-2 text-left">No ID / NIK</th>
@@ -720,8 +790,7 @@
                     <th class="px-2 py-2 text-left">Tujuan</th> 
                     <th class="px-2 py-2 text-left">Ket.</th>
                     <th class="px-2 py-2 text-center">Aksi</th>
-                </tr>
-            `;
+                </tr>`;
 
             tbody.innerHTML = '';
 
@@ -734,18 +803,14 @@
                         "hover:bg-gray-50";
                     let dDept = (p.type === 'registered') ? p.dept_snap : headDept;
                     let dLoc = (p.type === 'registered') ? p.loc_snap : headLoc;
-                    let dCont = (p.type === 'registered') ? p.cont_snap : headCont;
 
                     let tr = document.createElement('tr');
                     tr.className = `transition-colors ${rowClass} text-xs`;
-
-                    // REVISI 2: Hapus class 'bg-yellow-50 text-yellow-700' di Body Tujuan
-                    // Ubah jadi text-gray-600 biasa
                     tr.innerHTML = `
                         <td class="px-2 py-2 border-b font-mono">${p.identifier}</td>
                         <td class="px-2 py-2 border-b font-bold text-gray-800">${p.name}</td>
                         <td class="px-2 py-2 border-b text-gray-600">${dDept}</td>
-                        <td class="px-2 py-2 border-b text-gray-600 truncate max-w-[100px]" title="${dCont}">${dCont}</td>
+                        <td class="px-2 py-2 border-b text-gray-600 truncate max-w-[100px]" title="${p.cont_snap}">${p.cont_snap}</td>
                         <td class="px-2 py-2 border-b text-gray-600">${p.destination}</td>
                         <td class="px-2 py-2 border-b">
                             <span class="font-bold text-indigo-700">${p.permission_category}</span>
@@ -759,19 +824,21 @@
                     tbody.appendChild(tr);
                 });
             }
-
             countBadge.innerText = participants.length + " Orang";
             hiddenInput.value = JSON.stringify(participants);
         }
 
         function validateSubmission() {
             if (participants.length === 0) {
-                Swal.fire('Data Kosong', 'Daftar rombongan masih kosong. Masukkan minimal 1 orang.', 'error');
+                Swal.fire('Data Kosong', 'Daftar rombongan masih kosong.', 'error');
+                return false;
+            }
+            if (!document.getElementById('main_contractor_id').value) {
+                Swal.fire('Vendor Kosong', 'Pilih Vendor terlebih dahulu.', 'error');
                 return false;
             }
 
             event.preventDefault();
-
             Swal.fire({
                 title: 'Cetak Surat Jalan?',
                 text: "Pastikan semua data sudah benar.",
@@ -789,8 +856,19 @@
             return false;
         }
 
-        // 4. MODAL LOGIC
+        // 5. MODAL LOGIC (Browse Vendor List)
         function openModal() {
+            const vendorSelect = document.getElementById('main_contractor_id');
+            const vendorId = vendorSelect.value;
+            const vendorName = vendorSelect.options[vendorSelect.selectedIndex].text;
+
+            if (!vendorId) {
+                Swal.fire('Pilih Vendor', 'Silakan pilih vendor di dropdown utama dulu.', 'warning');
+                return;
+            }
+
+            document.getElementById('modal_vendor_name').innerText = vendorName;
+            loadContractorEmployees(vendorId);
             document.getElementById('modal-contractor').classList.remove('hidden');
         }
 
@@ -798,13 +876,8 @@
             document.getElementById('modal-contractor').classList.add('hidden');
         }
 
-        async function loadContractorEmployees() {
-            const contractorId = document.getElementById('modal_contractor_select').value;
+        async function loadContractorEmployees(contractorId) {
             const tbody = document.getElementById('modal_employee_list');
-            if (!contractorId) {
-                tbody.innerHTML = '';
-                return;
-            }
             tbody.innerHTML = '<tr><td colspan="3" class="text-center py-2">Loading...</td></tr>';
 
             const response = await fetch('{{ route('permits.get_by_contractor') }}', {
@@ -841,11 +914,13 @@
         function addFromModal() {
             const checkboxes = document.querySelectorAll('.modal-emp-check:checked');
             const modalDest = document.getElementById('modal_destination_select').value;
+            const vendorSelect = document.getElementById('main_contractor_id');
+            const vendorName = vendorSelect.options[vendorSelect.selectedIndex].text;
+
             if (!modalDest) {
                 Swal.fire('Error', 'Harap pilih Tujuan untuk batch ini!', 'warning');
                 return;
             }
-
             if (checkboxes.length === 0) {
                 Swal.fire('Error', 'Pilih minimal 1 pegawai!', 'warning');
                 return;
@@ -864,7 +939,7 @@
                         type: 'registered',
                         dept_snap: '-',
                         loc_snap: '-',
-                        cont_snap: '-',
+                        cont_snap: vendorName,
                         permission_category: 'Izin',
                         notes: '-',
                         destination: modalDest
@@ -888,5 +963,6 @@
         }
 
         refreshTableUI();
+        onVendorChange(); // Init
     </script>
 </x-app-layout>

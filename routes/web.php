@@ -33,12 +33,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/employees/print-batch', [EmployeeController::class, 'printBatchIdCard'])->name('employees.printBatch');
 
     // 3. Permit System (Week 3)
+    Route::get('/permits/history', [PermitController::class, 'history'])->name('permits.history');
     Route::get('/permits/scan', [PermitController::class, 'create'])->name('permits.create');
     Route::post('/permits/check-employee', [PermitController::class, 'checkEmployee'])->name('permits.check');
     Route::post('/permits', [PermitController::class, 'store'])->name('permits.store');
-    Route::get('/permits/{reference}/print', [PermitController::class, 'print'])->name('permits.print');
+    Route::get('/permits/print-surat', [PermitController::class, 'print'])->name('permits.print');
     Route::post('/permits/employees-by-contractor', [PermitController::class, 'getEmployeesByContractor'])->name('permits.get_by_contractor');
     Route::get('/permits/search-employee', [PermitController::class, 'searchEmployee'])->name('permits.search');
+    Route::get('/permits/scan', [PermitController::class, 'create'])->name('permits.create');
 
     // 4. Transport Claim System
     Route::get('/claims/create', [ClaimController::class, 'index'])->name('claims.index');

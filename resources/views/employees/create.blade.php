@@ -143,18 +143,14 @@
                             </div>
 
                             <div>
-                                <x-input-label for="pic" value="PIC / Supervisor" />
+                                <x-input-label for="pic" value="Supervisor" />
                                 <select name="pic"
                                     class="w-full mt-1 border-gray-300 rounded-md shadow-sm bg-white focus:border-indigo-500 focus:ring-indigo-500">
-                                    <option value="" disabled selected hidden>-- Pilih PIC (Sinkronisasi API) --
+                                    <option value="" disabled selected hidden>-- Pilih Supervisor --
                                     </option>
 
                                     @foreach ($pics as $p)
                                         @php
-                                            // --- SOLUSI SAKTI: data_get() ---
-                                            // Fungsi ini otomatis cek apakah dia Array atau Object.
-                                            // Kita juga pasang "Jaring" untuk menangkap berbagai variasi penulisan key.
-
                                             $picName =
                                                 data_get($p, 'nama') ?? // Cek 'nama' (sesuai JSON kamu)
                                                 (data_get($p, 'username') ?? // Cek 'username'
