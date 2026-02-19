@@ -9,40 +9,48 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'name',
+        'username', // Baru
         'email',
         'password',
+        'status',   // Baru
+        'is_admin', // Baru (Untuk Logic Admin)
+        'permissions', // Baru (Untuk Logic Akses)
+        'last_login_at', // Baru (Untuk Info Login)
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
+        'is_admin' => 'boolean',
+        'permissions' => 'array',
+        'last_login_at' => 'datetime', // Casting ke format tanggal
+    ];
+
+    // --- HELPER UNTUK CEK AKSES ---
+    public function hasAccess($feature, $type = 'view')
     {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
+        if ($this->is_admin) return true;
+
+        $perms = $this->permissions ?? [];
+        $accessLevel = $perms[$feature] ?? 'none';
+
+        if ($type === 'view') {
+            return $accessLevel === 'view' || $accessLevel === 'full';
+        }
+
+        if ($type === 'write' || $type === 'full') {
+            return $accessLevel === 'full';
+        }
+
+        return false;
     }
 }

@@ -8,14 +8,14 @@
 
     <title>{{ config('app.name', 'HR Safety Campus') }}</title>
 
-    {{-- KODE FAVICON LENGKAP --}}
+    {{-- KODE FAVICON --}}
     <link rel="shortcut icon" href="{{ asset('img/logo.png') }}" type="image/png">
     <link rel="icon" href="{{ asset('img/logo.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    {{-- 3. SWEETALERT2 CDN (Untuk Popup Cantik) --}}
+    {{-- SWEETALERT2 --}}
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 
@@ -23,16 +23,32 @@
     <div class="min-h-screen bg-gray-100">
         @include('layouts.navigation')
 
-        <!-- Page Heading -->
         @isset($header)
             <header class="bg-white shadow">
                 <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                    {{ $header }}
+                    <div class="flex items-center gap-4">
+                        {{-- TOMBOL KEMBALI (Muncul di semua halaman KECUALI Dashboard) --}}
+                        @unless (request()->routeIs('dashboard'))
+                            <button onclick="history.back()"
+                                class="inline-flex items-center px-3 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 focus:bg-gray-300 active:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150 shadow-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                                    stroke="currentColor" class="w-4 h-4 mr-1">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                                </svg>
+                                Kembali
+                            </button>
+                        @endunless
+
+                        {{-- JUDUL HALAMAN --}}
+                        <div class="flex-1">
+                            {{ $header }}
+                        </div>
+                    </div>
                 </div>
             </header>
         @endisset
 
-        <!-- Page Content -->
         <main>
             {{ $slot }}
         </main>

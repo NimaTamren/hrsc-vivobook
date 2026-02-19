@@ -69,6 +69,21 @@
                     <span class="text-xs text-gray-500">Atur Harga Transport</span>
                 </a>
 
+                @can('admin-only')
+                    <a href="{{ route('users.index') }}"
+                        class="group bg-white p-6 rounded-xl shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 border-t-4 border-purple-500 flex flex-col items-center justify-center text-center h-40">
+                        <div class="bg-purple-100 p-3 rounded-full mb-3 group-hover:bg-purple-200 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-purple-700" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                        </div>
+                        <span class="font-bold text-gray-800 group-hover:text-purple-700">User Management</span>
+                        <span class="text-xs text-gray-500">Atur Akses & Akun</span>
+                    </a>
+                @endcan
+
                 <form method="POST" action="{{ route('logout') }}" class="h-full w-full">
                     @csrf
                     <button type="submit"

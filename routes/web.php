@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IndoRegionController;
 use App\Http\Controllers\PermitController;
 use App\Http\Controllers\ClaimController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -26,6 +27,7 @@ require __DIR__ . '/auth.php';
 
 // === GROUP FITUR UTAMA (Hanya User Login) ===
 Route::middleware(['auth', 'verified'])->group(function () {
+
     // 1. Data Pegawai
     Route::resource('employees', EmployeeController::class);
 
@@ -40,23 +42,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/permits/print-surat', [PermitController::class, 'print'])->name('permits.print');
     Route::post('/permits/employees-by-contractor', [PermitController::class, 'getEmployeesByContractor'])->name('permits.get_by_contractor');
     Route::get('/permits/search-employee', [PermitController::class, 'searchEmployee'])->name('permits.search');
-    Route::get('/permits/scan', [PermitController::class, 'create'])->name('permits.create');
+    // Hapus duplikat route scan di sini
 
     // 4. Transport Claim System
     Route::get('/claims/create', [ClaimController::class, 'index'])->name('claims.index');
     Route::post('/claims', [ClaimController::class, 'store'])->name('claims.store');
     Route::post('/claims/check-employee', [ClaimController::class, 'checkEmployee'])->name('claims.check');
-    Route::post('/claims/print-batch', [App\Http\Controllers\ClaimController::class, 'getBatchData'])->name('claims.print_batch');
-    Route::get('/claims/suggestions', [App\Http\Controllers\ClaimController::class, 'searchEmployeeSuggestions'])->name('claims.suggestions');
+    Route::post('/claims/print-batch', [ClaimController::class, 'getBatchData'])->name('claims.print_batch');
+    Route::get('/claims/suggestions', [ClaimController::class, 'searchEmployeeSuggestions'])->name('claims.suggestions');
 
     // 5. Manage Transport Rates (NEW)
     Route::resource('rates', \App\Http\Controllers\TransportRateController::class);
     Route::put('/rates/{rate}/archive', [\App\Http\Controllers\TransportRateController::class, 'archive'])->name('rates.archive');
     Route::post('/rates/store-route', [\App\Http\Controllers\TransportRateController::class, 'storeNewRoute'])->name('rates.store_route');
     Route::delete('/rates/delete/{id}', [\App\Http\Controllers\TransportRateController::class, 'destroy'])->name('rates.delete_route');
+
+    // 6. User Management (Hanya Admin)
+    Route::middleware('can:admin-only')->group(function () {
+        // PERBAIKAN: Hapus folder \Auth\ karena controllernya ada di root Controllers
+        Route::resource('users', \App\Http\Controllers\UserController::class);
+    });
 });
 
-// Route Umum / Helper
+// Route Umum / Helper (Sebaiknya di luar auth group jika untuk public, atau di dalam jika secure)
 Route::get('/employees/{id}/id-card', [EmployeeController::class, 'printIdCard'])->name('employees.printIdCard');
 Route::post('/get-kabupaten', [IndoRegionController::class, 'getRegencies'])->name('get.kabupaten');
 Route::post('/get-kecamatan', [IndoRegionController::class, 'getDistricts'])->name('get.kecamatan');
+
+Route::get('/clear-semua', function () {
+    Artisan::call('view:clear');
+    Artisan::call('config:clear');
+    Artisan::call('cache:clear');
+    return "Cache sudah bersih bos!";
+});
