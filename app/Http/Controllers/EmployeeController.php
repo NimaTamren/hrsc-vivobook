@@ -8,6 +8,7 @@ use App\Models\Contractor;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\District;
+use App\Models\EmployeeHistory;
 use App\Http\Requests\StoreEmployeeRequest;
 use App\Services\InternalApiService;
 use Illuminate\Support\Facades\Storage;
@@ -17,12 +18,12 @@ use FPDF;
 class EmployeeController extends Controller
 {
     // --- KONFIGURASI UKURAN KARTU & KERTAS ---
-    private $cardW = 85.6;  // Lebar Kartu
-    private $cardH = 54;    // Tinggi Kartu
-    private $gapX = 10;     // Jarak Antar Kolom
-    private $gapY = 2;      // Jarak Antar Baris
-    private $startX = 10;   // Margin Kiri Kertas A4
-    private $startY = 5;   // Margin Atas Kertas A4
+    private $cardW = 85.6;
+    private $cardH = 54;
+    private $gapX = 10;
+    private $gapY = 2;
+    private $startX = 10;
+    private $startY = 5;
 
     public function index(Request $request)
     {
@@ -44,6 +45,10 @@ class EmployeeController extends Controller
             $query->where('contractor_id', $request->filter_contractor);
         }
 
+        if ($request->filled('filter_join_date')) {
+            $query->whereDate('join_date', $request->filter_join_date);
+        }
+
         $employees = $query->latest()->paginate(10)->appends($request->all());
 
         $departments = Employee::whereNotNull('department')
@@ -59,10 +64,8 @@ class EmployeeController extends Controller
 
     public function create()
     {
-        // 1. PANGGIL API SERVICE
         $api = new \App\Services\InternalApiService();
 
-        // --- SYNC VENDOR (SIMPLE & RAW) ---
         $vendorsApi = $api->getVendors();
 
         if (!empty($vendorsApi)) {
@@ -78,32 +81,42 @@ class EmployeeController extends Controller
             }
         }
 
-        // Ambil data Kontraktor dari DB Lokal
         $contractors = \App\Models\Contractor::orderBy('name')->get();
-
-
-        // --- AMBIL DATA PIC (SUPERVISOR) ---
         $picsApi = $api->getSupervisors();
-
-        // Format data menjadi Array murni dan urutkan berdasarkan nama
-        // Kita gunakan values()->all() agar indeks array di-reset (0, 1, 2...)
         $pics = collect($picsApi)->sortBy('nama')->values()->all();
 
-        // CATATAN PENTING:
-        // Baris dd($pics) SUDAH DIHAPUS. 
-        // Sekarang program akan lanjut me-load View di bawah ini.
+        $positions = [
+            'Ketua Rombongan',
+            'Kontraktor',
+            'Mandor',
+            'Motoris Klotok',
+            'Operator',
+            'Pelaksana',
+            'Tenaga Borongan',
+            'Tenaga Harian',
+            'Tenaga Kantin',
+            'Tenaga Masak',
+            'Tenaga Timbun'
+        ];
 
-        // Data pendukung lain
-        $positions = \App\Models\Employee::whereNotNull('position')->distinct()->pluck('position');
         $groupLeaders = \App\Models\Employee::whereNotNull('group_leader')->distinct()->pluck('group_leader');
         $provinces = \App\Models\Province::all();
+
+        $departments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department');
+        $officeLocations = [
+            'Estate 1',
+            'Estate 2',
+            'Estate 3'
+        ];
 
         return view('employees.create', compact(
             'contractors',
             'positions',
             'pics',
             'groupLeaders',
-            'provinces'
+            'provinces',
+            'departments',
+            'officeLocations'
         ));
     }
 
@@ -148,6 +161,14 @@ class EmployeeController extends Controller
 
         $employee = Employee::create($data);
 
+        // --- TAMBAH HISTORY SAAT PERTAMA KALI DAFTAR ---
+        EmployeeHistory::create([
+            'employee_id' => $employee->id,
+            'changed_field' => 'Pendaftaran',
+            'old_value' => '-',
+            'new_value' => 'Data Pegawai Didaftarkan'
+        ]);
+
         return redirect()->route('employees.index')
             ->with('success', 'Pegawai berhasil didaftarkan: ' . $employee->name);
     }
@@ -161,27 +182,42 @@ class EmployeeController extends Controller
         $currentRegency  = Regency::where('name', $employee->regency)->first();
         $currentDistrict = District::where('name', $employee->district)->first();
 
+        $positions = [
+            'Ketua Rombongan',
+            'Kontraktor',
+            'Mandor',
+            'Motoris Klotok',
+            'Operator',
+            'Pelaksana',
+            'Tenaga Borongan',
+            'Tenaga Harian',
+            'Tenaga Kantin',
+            'Tenaga Masak',
+            'Tenaga Timbun'
+        ];
+
+        $departments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department');
+
         return view('employees.edit', compact(
             'employee',
             'provinces',
             'contractors',
             'currentProvince',
             'currentRegency',
-            'currentDistrict'
+            'currentDistrict',
+            'positions',
+            'departments'
         ));
     }
 
-    // --- FUNGSI UPDATE: MENGGUNAKAN FPDF ---
-
-    // 1. CETAK SATUAN
     public function printIdCard($id)
     {
         $employee = Employee::findOrFail($id);
-        // Bungkus dalam collection biar logic-nya sama dengan batch
+        $employee->printed_at = now();
+        $employee->save();
         return $this->generateFpdf(collect([$employee]), 'ID-Card-' . $employee->nik . '.pdf');
     }
 
-    // 2. CETAK BANYAK (BATCH)
     public function printBatchIdCard(Request $request)
     {
         $request->validate([
@@ -191,46 +227,38 @@ class EmployeeController extends Controller
 
         $employees = Employee::whereIn('id', $request->employee_ids)->get();
 
+        foreach ($employees as $emp) {
+            $emp->printed_at = now();
+            $emp->save();
+        }
+
         return $this->generateFpdf($employees, 'Batch-ID-Cards.pdf');
     }
 
     private function generateFpdf($employees, $filename)
     {
-        // Setup Kertas A4 Portrait, Satuan Millimeter
         $pdf = new FPDF('P', 'mm', 'A4');
         $pdf->SetAutoPageBreak(false);
         $pdf->SetMargins(0, 0, 0);
 
-        // Counter untuk posisi grid
         $i = 0;
-        $cardsPerPage = 10; // 2 Kolom x 5 Baris = 10 Kartu
+        $cardsPerPage = 10;
 
-        // Mulai Halaman Pertama
         $pdf->AddPage();
 
         foreach ($employees as $emp) {
-            // Cek apakah halaman penuh? Jika iya, tambah halaman baru
             if ($i > 0 && $i % $cardsPerPage == 0) {
                 $pdf->AddPage();
             }
 
-            // --- HITUNG KOORDINAT KARTU (X, Y) ---
-            // $indexInPage adalah urutan kartu di halaman saat ini (0 sampai 9)
             $indexInPage = $i % $cardsPerPage;
-
-            // Kolom: Ganjil/Genap (0 atau 1)
             $col = $indexInPage % 2;
-
-            // Baris: 0, 1, 2, 3, 4
             $row = floor($indexInPage / 2);
 
-            // Rumus Matematika Posisi Absolut
             $x = $this->startX + ($col * ($this->cardW + $this->gapX));
             $y = $this->startY + ($row * ($this->cardH + $this->gapY));
 
-            // --- GAMBAR KARTU ---
             $this->drawSingleCard($pdf, $x, $y, $emp);
-
             $i++;
         }
 
@@ -239,55 +267,43 @@ class EmployeeController extends Controller
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
-    //Print Card Function
     private function drawSingleCard($pdf, $x, $y, $emp)
     {
-        // 1. BACKGROUND IMAGE
         $bgPath = public_path('img/card_bg.png');
         if (file_exists($bgPath)) {
-            // Image(file, x, y, w, h)
             $pdf->Image($bgPath, $x, $y, $this->cardW, $this->cardH);
         } else {
-            // Backup jika gambar hilang: Kotak Putih bergaris
             $pdf->Rect($x, $y, $this->cardW, $this->cardH);
         }
 
-        // 2. JUDUL
         $pdf->SetFont('Arial', 'B', 11);
         $pdf->SetXY($x + 15, $y + 4);
         $pdf->Cell($this->cardW, 5, 'ID CARD PEKERJA', 0, 0, 'C');
 
-        // 3. GARIS BAWAH
         $pdf->SetLineWidth(0.5);
         $pdf->Line($x + 39, $y + 9, $x + 39 + 38, $y + 9);
 
-        // 4. FOTO
         $photoPath = $emp->photo_path ? storage_path('app/public/' . $emp->photo_path) : null;
-
-        // Frame FOTO
         $pdf->Rect($x + 7, $y + 17, 17, 22);
 
         if ($photoPath && file_exists($photoPath)) {
             $pdf->Image($photoPath, $x + 7, $y + 17, 17, 22);
         } else {
-            // Placeholder Text kalau tidak ada foto
             $pdf->SetFont('Arial', '', 5);
             $pdf->SetXY($x + 7, $y + 25);
             $pdf->MultiCell(17, 3, "No\nPhoto", 0, 'C');
         }
 
-        // 5. VALIDITY
         $validUntil = Carbon::parse($emp->registration_date)->addYears(1)->format('d-M-y');
         $pdf->SetFont('Arial', 'B', 5);
         $pdf->SetXY($x + 5, $y + 40);
         $pdf->MultiCell(21, 2.5, "Berlaku sampai\n" . $validUntil, 0, 'C');
 
-        // 6. DATA AREA (DENGAN AUTO-WRAP)
         $labelX = $x + 33;
-        $valueX = $x + 33 + 16;
-        $currentY = $y + 11.5; // Start awal Y
+        $valueX = $x + 33 + 19;
+        $currentY = $y + 11.5;
         $lineHeight = 3.2;
-        $valueWidth = 34; // Lebar maksimal area tulisan (biar gak nabrak kanan)
+        $valueWidth = 31;
 
         $pdf->SetFont('Arial', 'B', 5.5);
 
@@ -303,31 +319,22 @@ class EmployeeController extends Controller
         ];
 
         foreach ($dataRows as $row) {
-            // 1. Simpan posisi Y awal baris ini
             $yStart = $currentY;
-
-            // 2. Print Label & Titik Dua (Kiri)
             $pdf->SetXY($labelX, $yStart);
             $pdf->Cell(16, $lineHeight, $row['lbl'], 0, 0, 'L');
             $pdf->Cell(2, $lineHeight, ':', 0, 0, 'L');
-
-            // 3. Print Value (Kanan) menggunakan MultiCell
             $pdf->SetXY($valueX, $yStart);
-            // Parameter: (Lebar, Tinggi per baris, Teks, Border, Align)
             $pdf->MultiCell($valueWidth, $lineHeight, $row['val'], 0, 'L');
 
-            // 4. Hitung posisi Y baru
             $yAfter = $pdf->GetY();
             if ($yAfter > $yStart + $lineHeight) {
-                $currentY = $yAfter; // Kalau dia jadi 2 baris, ikut posisi terakhir
+                $currentY = $yAfter;
             } else {
-                $currentY = $yStart + $lineHeight; // Kalau cuma 1 baris, paksa turun standar
+                $currentY = $yStart + $lineHeight;
             }
         }
 
-        // 7. EMERGENCY
         $pdf->SetFont('Arial', 'B', 5);
-        // Hitung posisi dari kanan bawah kartu
         $pdf->SetXY($x + $this->cardW - 42, $y + $this->cardH - 8);
         $pdf->MultiCell(40, 2.5, "No. Darurat:\n0852-6703-3526 (HRD)\n0813-7327-3309 (Safety)", 0, 'R');
     }
@@ -371,7 +378,48 @@ class EmployeeController extends Controller
         }
         unset($data['photo']);
 
-        $employee->update($data);
+        // --- LOGIKA PENCATATAN HISTORY ---
+        $employee->fill($data); // Isi data baru ke model tanpa langsung save
+
+        $monitoredFields = [
+            'department' => 'Departemen',
+            'office_location' => 'Lokasi Kantor',
+            'position' => 'Jabatan',
+            'contractor_id' => 'Kontraktor'
+        ];
+
+        $changesToRecord = [];
+
+        foreach ($monitoredFields as $field => $label) {
+            if ($employee->isDirty($field)) { // Jika data field ini berubah
+                $oldVal = $employee->getOriginal($field);
+                $newVal = $employee->$field;
+
+                // Khusus Kontraktor, kita ambil namanya biar enak dibaca HRD
+                if ($field === 'contractor_id') {
+                    $oldName = $oldVal ? Contractor::find($oldVal)->name ?? '-' : '-';
+                    $newName = $newVal ? Contractor::find($newVal)->name ?? '-' : '-';
+                    $oldVal = $oldName;
+                    $newVal = $newName;
+                }
+
+                $changesToRecord[] = [
+                    'employee_id' => $employee->id,
+                    'changed_field' => $label,
+                    'old_value' => (string)$oldVal,
+                    'new_value' => (string)$newVal,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+        }
+
+        $employee->save(); // Save data barunya ke database
+
+        // Simpan semua riwayat perubahannya
+        if (!empty($changesToRecord)) {
+            EmployeeHistory::insert($changesToRecord);
+        }
 
         return redirect()->route('employees.index')
             ->with('success', 'Data pegawai berhasil diperbarui: ' . $employee->name);
@@ -379,7 +427,15 @@ class EmployeeController extends Controller
 
     public function show($id)
     {
-        return redirect()->route('employees.edit', $id);
+        // Menampilkan halaman riwayat (History)
+        $employee = Employee::with('contractor')->findOrFail($id);
+
+        // Ambil riwayat diurutkan dari yang terbaru
+        $histories = EmployeeHistory::where('employee_id', $id)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return view('employees.show', compact('employee', 'histories'));
     }
 
     public function destroy($id)

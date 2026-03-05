@@ -562,6 +562,16 @@
                     document.getElementById('header_dept').value = result.data.department || '';
                     document.getElementById('header_office').value = result.data.office_location || '';
 
+                    // --- TAMBAHAN LOGIKA UPDATE DROPDOWN KABUPATEN ---
+                    const destSelect = document.getElementById('input_destination');
+                    if (result.regencies && result.regencies.length > 0) {
+                        destSelect.innerHTML = '<option value="">-- Pilih Tujuan --</option>'; // Kosongkan dulu
+                        result.regencies.forEach(reg => {
+                            destSelect.innerHTML += `<option value="${reg.name}">${reg.name}</option>`;
+                        });
+                    }
+                    // ------------------------------------------------
+
                     const Toast = Swal.mixin({
                         toast: true,
                         position: 'top-end',

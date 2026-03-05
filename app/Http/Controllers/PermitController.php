@@ -233,6 +233,25 @@ class PermitController extends Controller
             if ($contractorId && $employee->contractor_id != $contractorId) {
                 return response()->json(['status' => 'error', 'message' => 'Salah Vendor!'], 400);
             }
+
+            // --- TAMBAHAN LOGIKA DINAMIS KABUPATEN ---
+            $regencies = [];
+            if ($employee->province && $employee->province !== '-') {
+                // Cari ID Provinsi berdasarkan nama provinsinya
+                $province = \App\Models\Province::where('name', $employee->province)->first();
+                if ($province) {
+                    $regencies = \App\Models\Regency::where('province_id', $province->id)
+                        ->select('name')->get();
+                }
+            }
+
+            // Jika provinsi tidak ditemukan / kosong, kembalikan ke default (Lampung = 18)
+            if (empty($regencies) || count($regencies) == 0) {
+                $regencies = \App\Models\Regency::where('province_id', '18')
+                    ->select('name')->get();
+            }
+            // -----------------------------------------
+
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -244,7 +263,8 @@ class PermitController extends Controller
                     'department' => $employee->department,
                     'office_location' => $employee->office_location,
                     'photo_url' => $employee->photo_path ? asset('storage/' . $employee->photo_path) : null,
-                ]
+                ],
+                'regencies' => $regencies // Kirim data kabupaten ke frontend
             ]);
         }
         return response()->json(['status' => 'error', 'message' => 'Data tidak ditemukan!'], 404);

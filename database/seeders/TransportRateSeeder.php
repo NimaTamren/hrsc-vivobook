@@ -10,8 +10,14 @@ class TransportRateSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Bersihkan data lama agar tidak duplikat
+        // 1. Matikan pengecekan relasi (foreign key) sementara
+        \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
+
+        // 2. Bersihkan data lama agar tidak duplikat
         DB::table('transport_rates')->truncate();
+
+        // 3. Nyalakan kembali pengecekan relasi
+        \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
 
         $rates = [];
         $now = now();

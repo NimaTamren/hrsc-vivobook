@@ -5,33 +5,42 @@ namespace App\Providers;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
-use App\Models\User; // <--- PERBAIKAN 1: WAJIB ADA INI
+use App\Models\User;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        // PERBAIKAN 2: Baris ini biasanya bikin error di Localhost. 
-        // Aktifkan (hapus //) HANYA jika sudah upload ke Hosting cPanel.
-        // $this->app->usePublicPath(base_path('../')); 
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        // Paksa HTTPS saat sudah online (production)
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
 
-        // Definisi Satpam "Admin Only"
+        // Definisi Satpam Utama (Admin)
         Gate::define('admin-only', function (User $user) {
             return $user->is_admin;
+        });
+
+        // Definisi Satpam per Fitur (Memanggil fungsi hasAccess dari User.php)
+        Gate::define('access-registration', function (User $user) {
+            return $user->hasAccess('registration'); // Sesuaikan dengan nama key di database
+        });
+
+        Gate::define('access-permit', function (User $user) {
+            return $user->hasAccess('permit');
+        });
+
+        Gate::define('access-claim', function (User $user) {
+            return $user->hasAccess('claim');
+        });
+
+        Gate::define('access-rates', function (User $user) {
+            // Biasanya manage rates ini sepasang sama claim, atau buat permission terpisah.
+            // Asumsi: Kita buat permission 'rates' khusus untuk manage harga.
+            return $user->hasAccess('rates'); 
         });
     }
 }

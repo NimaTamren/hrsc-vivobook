@@ -37,6 +37,11 @@ class TransportRateController extends Controller
     // --- REVISI 1: UPDATE & AUTO-ARCHIVE ---
     public function update(Request $request, RatePeriod $rate)
     {
+        // REVISI FIX ERROR: Jaring pengaman jika tabel kosong / tidak ada input rates
+        if (!$request->has('rates') || empty($request->rates)) {
+            return redirect()->route('rates.index')->with('error', 'Gagal menyimpan: Belum ada rute wilayah yang ditambahkan pada periode ini.');
+        }
+
         // Validasi array input dari tabel
         $data = $request->validate([
             'rates.*.amount_in' => 'required|numeric|min:0',

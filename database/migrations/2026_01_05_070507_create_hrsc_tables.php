@@ -43,15 +43,13 @@ return new class extends Migration
             $table->string('group_leader')->nullable();
             $table->date('registration_date')->nullable();
             $table->string('photo_path')->nullable();
+            $table->timestamp('printed_at')->nullable();
             $table->timestamps();
         });
-
-        // BAGIAN CLAIMS SUDAH DIHAPUS DARI SINI
     }
 
     public function down(): void
     {
-        // Hapus urutan dari anak ke induk
         Schema::dropIfExists('employees');
         Schema::dropIfExists('contractors');
     }

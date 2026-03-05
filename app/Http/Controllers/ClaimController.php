@@ -36,13 +36,9 @@ class ClaimController extends Controller
             ->distinct()
             ->pluck('origin');
 
-        // 3. Logic Batch Printing (Tetap Sama)
-        $todaysClaims = Claim::with(['employee.contractor'])
-            ->whereDate('created_at', Carbon::today())
-            ->orderBy('id', 'asc')
-            ->get();
+        // Logic $todaysClaims sudah DIHAPUS karena pindah ke halaman Record.
 
-        return view('claims.create', compact('areas', 'rates', 'todaysClaims'));
+        return view('claims.create', compact('areas', 'rates'));
     }
     public function searchEmployeeSuggestions(Request $request)
     {
@@ -178,5 +174,43 @@ class ClaimController extends Controller
         ]);
 
         return redirect()->route('claims.index')->with('success', 'Klaim berhasil diajukan!');
+    }
+
+    // --- FITUR BARU: HALAMAN REKAP DATA (RECORD) ---
+    public function record(Request $request)
+    {
+        // Ambil semua data klaim beserta relasi pegawainya
+        $query = Claim::with(['employee.contractor']);
+
+        // Fitur Filter by Date (Opsional, sangat berguna)
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $query->whereBetween('date_claim', [$request->start_date, $request->end_date]);
+        }
+
+        // Urutkan dari data terbaru
+        $claims = $query->orderBy('date_claim', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->paginate(20) // Pagination 20 baris per halaman
+            ->appends($request->all());
+
+        return view('claims.record', compact('claims'));
+    } // <--- INI DIA YANG HILANG! PENUTUP FUNGSI RECORD
+
+    // --- FITUR BARU: CETAK BATCH DATA TERPILIH DARI RECORD ---
+    public function printSelected(Request $request)
+    {
+        $request->validate([
+            'claim_ids' => 'required|array',
+            'claim_ids.*' => 'exists:claims,id',
+        ]);
+
+        // Ambil data klaim berdasarkan ID yang dicentang
+        $claims = Claim::with(['employee.contractor'])
+            ->whereIn('id', $request->claim_ids)
+            ->orderBy('date_claim', 'asc') // Urutkan berdasarkan tanggal klaim
+            ->get();
+
+        // Lempar ke halaman khusus print
+        return view('claims.print_selected', compact('claims'));
     }
 }

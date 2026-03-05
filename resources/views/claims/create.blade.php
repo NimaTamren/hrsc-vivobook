@@ -8,7 +8,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
-        /* Style Suggestion List */
+        /* Style Suggestion List (Tetap dipertahankan untuk fitur cari pegawai) */
         #suggestion-list {
             position: absolute;
             background: white;
@@ -32,135 +32,12 @@
             background-color: #eff6ff;
             /* blue-50 */
         }
-
-        /* Print Styles */
-        #print-area {
-            display: none;
-        }
-
-        @media print {
-            @page {
-                size: landscape;
-                margin: 5mm;
-            }
-
-            body * {
-                visibility: hidden;
-                height: 0;
-                overflow: hidden;
-            }
-
-            #print-area,
-            #print-area * {
-                visibility: visible;
-                height: auto;
-                overflow: visible;
-            }
-
-            #print-area {
-                display: block;
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-            }
-
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-        }
     </style>
-
-    <div id="print-area" class="p-4">
-        <div class="bg-yellow-400 border-b-2 border-yellow-600 p-4 flex justify-between items-center mb-2">
-            <div class="w-1/3">
-                <h1 class="text-2xl font-bold uppercase" id="rpt_title">Claim Transport In</h1>
-                <p class="font-semibold text-gray-800">HR-IR Safety Campus</p>
-            </div>
-            <div class="w-1/3 text-center">
-                <img src="{{ asset('img/logo.png') }}" alt="Logo"
-                    style="height: 80px; width: auto; margin: 0 auto; display: block;">
-                <p class="text-[10px] font-bold mt-1">PRATAMA NUSANTARA SAKTI</p>
-            </div>
-            <div class="w-1/3 text-right">
-                <p class="text-lg font-bold">Sungai Menang, <span id="rpt_header_date"></span></p>
-            </div>
-        </div>
-
-        <table class="w-full border-collapse border border-gray-500 text-xs">
-            <thead class="bg-gray-100 text-center font-bold">
-                <tr>
-                    <th class="border border-gray-500 p-1">No</th>
-                    <th class="border border-gray-500 p-1">Nomor ID</th>
-                    <th class="border border-gray-500 p-1">Nama</th>
-                    <th class="border border-gray-500 p-1">Jenis Kelamin</th>
-                    <th class="border border-gray-500 p-1">Tgl Lahir</th>
-                    <th class="border border-gray-500 p-1">Tgl Masuk</th>
-                    <th class="border border-gray-500 p-1">Office</th>
-                    <th class="border border-gray-500 p-1">Kontraktor</th>
-                    <th class="border border-gray-500 p-1">Area Klaim</th>
-                    <th class="border border-gray-500 p-1">Jenis</th>
-                    <th class="border border-gray-500 p-1">Biaya</th>
-                    <th class="border border-gray-500 p-1">Tgl Pengajuan</th>
-                </tr>
-            </thead>
-            <tbody>
-                @php $totalBiaya = 0; @endphp
-                @forelse($todaysClaims as $index => $claim)
-                    @php $totalBiaya += $claim->amount; @endphp
-                    <tr class="text-center bg-white">
-                        <td class="border border-gray-500 p-1">{{ $index + 1 }}</td>
-                        <td class="border border-gray-500 p-1">{{ $claim->employee->no_id ?? $claim->employee->nik }}
-                        </td>
-                        <td class="border border-gray-500 p-1 font-bold text-left px-2 uppercase">
-                            {{ $claim->employee->name }}</td>
-                        <td class="border border-gray-500 p-1 uppercase">{{ $claim->employee->gender }}</td>
-                        <td class="border border-gray-500 p-1">
-                            {{ $claim->employee->birth_date ?? $claim->employee->date_of_birth }}</td>
-                        <td class="border border-gray-500 p-1">{{ $claim->employee->join_date }}</td>
-                        <td class="border border-gray-500 p-1">{{ $claim->employee->office_location }}</td>
-                        <td class="border border-gray-500 p-1 text-xs uppercase">
-                            {{ $claim->employee->contractor->name ?? '-' }}</td>
-                        <td class="border border-gray-500 p-1 font-bold">{{ $claim->origin }}</td>
-                        <td class="border border-gray-500 p-1 text-[10px]">
-                            {{ $claim->type == 'CLAIM_IN' ? 'IN' : 'OUT' }}</td>
-                        <td class="border border-gray-500 p-1 font-mono text-right px-2">Rp
-                            {{ number_format($claim->amount, 0, ',', '.') }}</td>
-                        <td class="border border-gray-500 p-1">
-                            {{ \Carbon\Carbon::parse($claim->date_claim)->format('d-M-y') }}</td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="12" class="border border-gray-500 p-4 text-center text-gray-500 italic">Belum ada
-                            data klaim hari ini.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-        <div class="mt-4 flex justify-between items-start">
-            <div class="w-1/3 border-2 border-gray-400 p-3 text-sm text-gray-600 font-medium">Tenaga ini sudah melalui
-                verifikasi<br>oleh pihak HR-safety campus</div>
-            <div class="w-1/3"></div>
-            <div class="w-1/3 flex flex-col">
-                <div class="flex justify-between items-center mb-2"><span class="font-bold text-sm">Total Biaya Hari
-                        Ini</span><span
-                        class="border border-gray-500 px-4 py-1 font-bold bg-white min-w-[120px] text-right">Rp
-                        {{ number_format($totalBiaya, 0, ',', '.') }}</span></div>
-                <div class="flex justify-between items-center"><span class="font-bold text-sm">Total
-                        Pengklaim</span><span
-                        class="border border-gray-500 px-4 py-1 text-center bg-white min-w-[120px]">{{ count($todaysClaims) }}
-                        Orang</span></div>
-                <div class="mt-16 text-center">
-                    <div class="border-t border-black w-2/3 ml-auto pt-1 text-sm font-bold">HR-Safety Campus</div>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <div class="py-8 bg-gray-100 min-h-screen">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+
+            {{-- ALERT SUCCESS/ERROR --}}
             @if (session('success'))
                 <script>
                     Swal.fire({
@@ -200,12 +77,14 @@
 
                     <div class="p-8 lg:p-10">
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-y-12 lg:gap-y-0">
+
+                            {{-- BAGIAN KIRI: DATA KARYAWAN --}}
                             <div class="lg:border-r lg:border-gray-200 lg:pr-12">
                                 <h4
                                     class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    1. Data Karyawan</h4>
+                                    1. Data Karyawan
+                                </h4>
                                 <div class="space-y-5">
-
                                     <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 relative">
                                         <label class="block text-sm font-bold text-gray-700 mb-2">Cari Pegawai (Ketik ID
                                             / Nama)</label>
@@ -240,10 +119,12 @@
                                 </div>
                             </div>
 
+                            {{-- BAGIAN KANAN: DETAIL LOKASI & KLAIM --}}
                             <div class="lg:pl-12">
                                 <h4
                                     class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    2. Detail Lokasi & Klaim</h4>
+                                    2. Detail Lokasi & Klaim
+                                </h4>
                                 <div class="space-y-5">
                                     <div class="space-y-3">
                                         @foreach (['regency' => 'Kabupaten', 'province' => 'Provinsi', 'office' => 'Office Location', 'contractor' => 'Kontraktor'] as $id => $label)
@@ -258,9 +139,11 @@
                                         @endforeach
                                     </div>
 
-                                    <div class="my-8 border-t-2 border-dashed border-gray-200 relative"><span
+                                    <div class="my-8 border-t-2 border-dashed border-gray-200 relative">
+                                        <span
                                             class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-4 text-xs text-gray-400 font-bold uppercase tracking-wider">Input
-                                            Klaim</span></div>
+                                            Klaim</span>
+                                    </div>
 
                                     <div
                                         class="bg-yellow-50 p-6 rounded-xl border border-yellow-200 shadow-sm space-y-6">
@@ -268,18 +151,17 @@
                                             <label class="block text-sm font-bold text-gray-800 mb-2">Jenis Klaim <span
                                                     class="text-red-500">*</span></label>
                                             <div class="flex space-x-6">
-                                                <label class="inline-flex items-center cursor-pointer"><input
-                                                        type="radio" name="type" value="CLAIM_IN"
-                                                        class="form-radio h-5 w-5 text-yellow-600" checked
-                                                        disabled><span
-                                                        class="ml-2 text-gray-700 font-medium">Kedatangan
-                                                        (IN)</span></label>
-                                                <label class="inline-flex items-center cursor-pointer"><input
-                                                        type="radio" name="type" value="CLAIM_OUT"
+                                                <label class="inline-flex items-center cursor-pointer">
+                                                    <input type="radio" name="type" value="CLAIM_IN"
+                                                        class="form-radio h-5 w-5 text-yellow-600" checked disabled>
+                                                    <span class="ml-2 text-gray-700 font-medium">Kedatangan (IN)</span>
+                                                </label>
+                                                <label class="inline-flex items-center cursor-pointer">
+                                                    <input type="radio" name="type" value="CLAIM_OUT"
                                                         id="radio_out" class="form-radio h-5 w-5 text-yellow-600"
-                                                        disabled><span
-                                                        class="ml-2 text-gray-700 font-medium">Kepulangan
-                                                        (OUT)</span></label>
+                                                        disabled>
+                                                    <span class="ml-2 text-gray-700 font-medium">Kepulangan (OUT)</span>
+                                                </label>
                                             </div>
                                             <p id="out_warning" class="text-xs text-red-600 mt-1 hidden italic">*
                                                 Plantation tidak diperbolehkan klaim OUT.</p>
@@ -316,48 +198,60 @@
                                         </div>
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                            <div><label class="block text-sm font-bold text-gray-800 mb-2">Tgl.
-                                                    Pengajuan</label><input type="date" name="date_claim"
-                                                    id="date_claim" value="{{ date('Y-m-d') }}"
+                                            <div>
+                                                <label class="block text-sm font-bold text-gray-800 mb-2">Tgl.
+                                                    Pengajuan</label>
+                                                <input type="date" name="date_claim" id="date_claim"
+                                                    value="{{ date('Y-m-d') }}"
                                                     class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm font-medium">
                                             </div>
-                                            <div><label class="block text-sm font-bold text-gray-800 mb-2">Catatan
-                                                    (Opsional)</label><input type="text" name="notes"
+                                            <div>
+                                                <label class="block text-sm font-bold text-gray-800 mb-2">Catatan
+                                                    (Opsional)</label>
+                                                <input type="text" name="notes"
                                                     class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm"
-                                                    placeholder="..."></div>
+                                                    placeholder="...">
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
+                        {{-- AREA TOMBOL BAWAH --}}
                         <div
-                            class="mt-12 pt-8 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-end gap-4 sm:gap-x-4">
-                            <button type="button" id="btn-reset"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-red-600 text-sm font-bold rounded-lg text-red-700 bg-white hover:bg-red-50 transition tracking-wide">
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"></path>
-                                </svg> RESET / BATAL
-                            </button>
+                            class="mt-12 pt-8 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-between items-center gap-4">
 
-                            <button type="button" id="btn-print"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-yellow-500 text-sm font-bold rounded-lg text-yellow-700 bg-white hover:bg-yellow-50 transition tracking-wide">
+                            <a href="{{ route('claims.record') }}"
+                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-blue-500 text-sm font-bold rounded-lg text-blue-700 bg-white hover:bg-blue-50 transition tracking-wide">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
+                                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
                                     </path>
-                                </svg> CETAK DATA HARI INI
-                            </button>
+                                </svg>
+                                LIHAT REKAP DATA
+                            </a>
 
-                            <button type="submit" id="btn-save"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-sm font-bold rounded-lg text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg tracking-wide"
-                                disabled>
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M5 13l4 4L19 7"></path>
-                                </svg> SIMPAN PENGAJUAN
-                            </button>
+                            <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto justify-end">
+                                <button type="button" id="btn-reset"
+                                    class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-red-600 text-sm font-bold rounded-lg text-red-700 bg-white hover:bg-red-50 transition tracking-wide">
+                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg> RESET / BATAL
+                                </button>
+
+                                <button type="submit" id="btn-save"
+                                    class="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-sm font-bold rounded-lg text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg tracking-wide"
+                                    disabled>
+                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M5 13l4 4L19 7"></path>
+                                    </svg> SIMPAN PENGAJUAN
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -379,7 +273,7 @@
                     let query = $(this).val();
                     if (query.length >= 2) {
                         $.ajax({
-                            url: "{{ route('claims.suggestions') }}", // Route Baru
+                            url: "{{ route('claims.suggestions') }}",
                             type: "GET",
                             data: {
                                 query: query
@@ -388,15 +282,12 @@
                                 $('#suggestion-list').empty().show();
                                 if (data.length > 0) {
                                     $.each(data, function(key, emp) {
-                                        // Tampilkan ID - Nama
                                         let displayText = (emp.no_id ? emp.no_id : emp
                                             .nik) + ' - ' + emp.name;
                                         let cleanId = emp.no_id ? emp.no_id : emp.nik;
-
                                         $('#suggestion-list').append(
                                             '<div class="suggestion-item text-sm text-gray-700" data-id="' +
-                                            cleanId + '">' + displayText + '</div>'
-                                        );
+                                            cleanId + '">' + displayText + '</div>');
                                     });
                                 } else {
                                     $('#suggestion-list').append(
@@ -410,22 +301,20 @@
                     }
                 });
 
-                // Saat Suggestion Diklik
                 $(document).on('click', '.suggestion-item', function() {
                     let selectedId = $(this).data('id');
-                    $('#search_no_id').val(selectedId); // Isi input
-                    $('#suggestion-list').hide(); // Sembunyikan list
-                    searchEmployee(); // Otomatis cari detailnya
+                    $('#search_no_id').val(selectedId);
+                    $('#suggestion-list').hide();
+                    searchEmployee();
                 });
 
-                // Sembunyikan suggestion kalau klik di luar
                 $(document).click(function(e) {
                     if (!$(e.target).closest('#search_no_id, #suggestion-list').length) {
                         $('#suggestion-list').hide();
                     }
                 });
 
-                // --- 2. LOGIKA TOMBOL RESET (ANIMASI) ---
+                // --- 2. LOGIKA TOMBOL RESET ---
                 $('#btn-reset').click(function() {
                     Swal.fire({
                         title: 'Batalkan Pengisian?',
@@ -438,57 +327,12 @@
                         cancelButtonText: 'Kembali'
                     }).then((result) => {
                         if (result.isConfirmed) {
-                            window.location.reload(); // Refresh halaman
+                            window.location.reload();
                         }
                     })
                 });
 
-                // --- 3. LOGIKA CETAK ---
-                $('#btn-print').click(function() {
-                    let noId = $('#employee_db_id').val();
-                    let area = $('#origin').val();
-
-                    if (!noId || !area) {
-                        // Ganti alert biasa dengan SweetAlert
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Data Belum Lengkap',
-                            text: 'Harap lengkapi data pegawai dan area klaim sebelum mencetak.'
-                        });
-                        return;
-                    }
-
-                    let type = $('input[name="type"]:checked').val();
-                    let title = (type === 'CLAIM_OUT') ? 'CLAIM TRANSPORT OUT' : 'CLAIM TRANSPORT IN';
-                    $('#rpt_title').text(title);
-
-                    let dateVal = $('#date_claim').val();
-                    let dateObj = new Date(dateVal);
-                    let options = {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric'
-                    };
-                    let headerDate = dateObj.toLocaleDateString('id-ID', options);
-                    $('#rpt_header_date').text(headerDate);
-
-                    $('#rpt_id').text($('#search_no_id').val());
-                    $('#rpt_name').text($('#name').val());
-                    $('#rpt_gender').text($('#gender').val());
-                    $('#rpt_dob').text($('#dob').val());
-                    $('#rpt_join').text($('#join_date').val());
-                    $('#rpt_prov').text($('#province').val());
-                    $('#rpt_office').text($('#office').val());
-                    $('#rpt_contractor').text($('#contractor').val());
-                    $('#rpt_area').text($('#origin').val());
-                    $('#rpt_amount').text($('#amount_display').val());
-                    $('#rpt_date_claim').text(dateVal);
-                    $('#rpt_total').text($('#amount_display').val());
-
-                    window.print();
-                });
-
-                // --- 4. LOGIKA PENCARIAN & FORM (Logic Lama) ---
+                // --- 3. LOGIKA PENCARIAN AJAX ---
                 $('#search_no_id').keypress(function(e) {
                     if (e.which == 13) {
                         e.preventDefault();
@@ -557,6 +401,7 @@
                                         '-- Pilih Area --');
                                     $('#btn-save').prop('disabled', false);
                                     $('#eligibility_alert').addClass('hidden');
+
                                     if (emp.province && emp.province !== '-') {
                                         $("#origin option").filter(function() {
                                             return $(this).text() === emp.province;
@@ -574,7 +419,6 @@
                                     $('#amount_display').val('');
                                     $('input[name="type"]').prop('disabled', true);
 
-                                    // Peringatan via SweetAlert jika tidak eligible
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Tidak Memenuhi Syarat',
@@ -597,6 +441,7 @@
                     });
                 }
 
+                // --- 4. LOGIKA PERHITUNGAN HARGA ---
                 $('#origin, input[name="type"]').change(function() {
                     calculatePrice();
                 });
@@ -604,12 +449,15 @@
                 function calculatePrice() {
                     let selectedArea = $('#origin').val();
                     let claimType = $('input[name="type"]:checked').val();
+
                     if (!selectedArea || !currentDept) {
                         $('#amount_display').val('');
                         $('#amount').val(0);
                         return;
                     }
+
                     let foundRate = rates.find(r => r.department === currentDept && r.origin === selectedArea);
+
                     if (foundRate) {
                         let price = (claimType === 'CLAIM_OUT') ? parseFloat(foundRate.amount_out) : parseFloat(
                             foundRate.amount_in);

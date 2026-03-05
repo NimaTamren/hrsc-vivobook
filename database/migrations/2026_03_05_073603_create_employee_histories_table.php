@@ -8,18 +8,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('claims', function (Blueprint $table) {
+        Schema::create('employee_histories', function (Blueprint $table) {
             $table->id();
-            // Karena file ini jalan paling akhir, tabel employees & transport_rates SUDAH ADA. Aman.
+            // Menyambungkan ke tabel employees
             $table->foreignId('employee_id')->constrained('employees')->onDelete('cascade');
-            $table->foreignId('transport_rate_id')->constrained('transport_rates')->onDelete('cascade');
-            $table->enum('status_payment', ['Pending', 'Paid'])->default('Pending');
+
+            $table->string('changed_field'); // Kolom apa yang berubah (Dept/Lokasi/Jabatan)
+            $table->string('old_value')->nullable(); // Nilai lama
+            $table->string('new_value')->nullable(); // Nilai baru
+
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('claims');
+        Schema::dropIfExists('employee_histories');
     }
 };
