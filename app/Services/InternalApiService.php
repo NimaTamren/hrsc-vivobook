@@ -18,45 +18,43 @@ class InternalApiService
 
     public function getVendors()
     {
-        // VALIDASI: Jika URL di .env kosong, jangan lanjut (Cegah Error Scheme '')
         if (empty($this->baseUrl)) {
-            Log::warning('INTERNAL_API_URL belum diisi di file .env');
-            return []; // Kembalikan array kosong agar halaman tetap jalan
+            \Illuminate\Support\Facades\Log::warning('INTERNAL_API_URL belum diisi di file .env');
+            return [];
         }
 
         try {
-            /** @var Response $response */
-            $response = Http::timeout(5)->get($this->baseUrl . '/vendor_kontraktor');
+            // Tambahkan withoutVerifying() di sini
+            $response = \Illuminate\Support\Facades\Http::timeout(15)->withoutVerifying()->get($this->baseUrl . '/vendor_kontraktor');
 
             if ($response->successful()) {
                 return $response->json()['data'] ?? [];
             }
 
-            Log::warning('Gagal fetch Vendor API: ' . $response->status());
+            \Illuminate\Support\Facades\Log::warning('Gagal fetch Vendor API: ' . $response->status());
             return [];
         } catch (\Exception $e) {
-            Log::error('Error Vendor API Connection: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Error Vendor API Connection: ' . $e->getMessage());
             return [];
         }
     }
 
     public function getSupervisors()
     {
-        // VALIDASI SAMA
         if (empty($this->baseUrl)) {
             return [];
         }
 
         try {
-            /** @var Response $response */
-            $response = Http::timeout(5)->get($this->baseUrl . '/user_supervisor');
+            // Tambahkan withoutVerifying() di sini juga
+            $response = \Illuminate\Support\Facades\Http::timeout(15)->withoutVerifying()->get($this->baseUrl . '/user_supervisor');
 
             if ($response->successful()) {
                 return $response->json()['data'] ?? [];
             }
             return [];
         } catch (\Exception $e) {
-            Log::error('Error PIC API Connection: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Error PIC API Connection: ' . $e->getMessage());
             return [];
         }
     }

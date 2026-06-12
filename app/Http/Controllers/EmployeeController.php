@@ -9,15 +9,14 @@ use App\Models\Province;
 use App\Models\Regency;
 use App\Models\District;
 use App\Models\EmployeeHistory;
-use App\Http\Requests\StoreEmployeeRequest;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use App\Services\InternalApiService;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\Request;
 use FPDF;
 
 class EmployeeController extends Controller
 {
-    // --- KONFIGURASI UKURAN KARTU & KERTAS ---
     private $cardW = 85.6;
     private $cardH = 54;
     private $gapX = 10;
@@ -29,6 +28,16 @@ class EmployeeController extends Controller
     {
         $query = Employee::query();
 
+        // 1. FILTER STATUS BARU (Termasuk deteksi data Soft Delete)
+        if ($request->filled('filter_status')) {
+            if ($request->filter_status === 'Terhapus') {
+                $query->onlyTrashed(); // Buka brankas data yang terhapus
+            } else {
+                $query->where('status', $request->filter_status);
+            }
+        }
+
+        // 2. FILTER PENCARIAN NAMA & NIK
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -37,19 +46,22 @@ class EmployeeController extends Controller
             });
         }
 
+        // 3. FILTER DEPARTEMEN
         if ($request->filled('filter_department')) {
             $query->where('department', $request->filter_department);
         }
 
+        // 4. FILTER KONTRAKTOR
         if ($request->filled('filter_contractor')) {
             $query->where('contractor_id', $request->filter_contractor);
         }
 
+        // 5. FILTER TANGGAL MASUK
         if ($request->filled('filter_join_date')) {
             $query->whereDate('join_date', $request->filter_join_date);
         }
 
-        $employees = $query->latest()->paginate(10)->appends($request->all());
+        $employees = $query->latest()->paginate(10)->appends($request->request->all());
 
         $departments = Employee::whereNotNull('department')
             ->where('department', '!=', '')
@@ -57,7 +69,7 @@ class EmployeeController extends Controller
             ->orderBy('department')
             ->pluck('department');
 
-        $contractors = Contractor::orderBy('name')->get();
+        $contractors = \App\Models\Contractor::orderBy('name')->get();
 
         return view('employees.index', compact('employees', 'departments', 'contractors'));
     }
@@ -65,18 +77,13 @@ class EmployeeController extends Controller
     public function create()
     {
         $api = new \App\Services\InternalApiService();
-
         $vendorsApi = $api->getVendors();
 
         if (!empty($vendorsApi)) {
             foreach ($vendorsApi as $v) {
                 \App\Models\Contractor::updateOrCreate(
                     ['code' => $v['kode_vendor']],
-                    [
-                        'name'    => $v['nama_vendor'],
-                        'address' => $v['alamat'],
-                        'owner'   => '-'
-                    ]
+                    ['name' => $v['nama_vendor'], 'address' => $v['alamat'], 'owner' => '-']
                 );
             }
         }
@@ -85,12 +92,15 @@ class EmployeeController extends Controller
         $picsApi = $api->getSupervisors();
         $pics = collect($picsApi)->sortBy('nama')->values()->all();
 
+        // REVISI JABATAN (Ada Driver dan Other)
         $positions = [
+            'Driver',
             'Ketua Rombongan',
             'Kontraktor',
             'Mandor',
             'Motoris Klotok',
             'Operator',
+            'Other',
             'Pelaksana',
             'Tenaga Borongan',
             'Tenaga Harian',
@@ -102,12 +112,13 @@ class EmployeeController extends Controller
         $groupLeaders = \App\Models\Employee::whereNotNull('group_leader')->distinct()->pluck('group_leader');
         $provinces = \App\Models\Province::all();
 
-        $departments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department');
-        $officeLocations = [
-            'Estate 1',
-            'Estate 2',
-            'Estate 3'
-        ];
+        // REVISI DEPARTEMEN (Memaksa HRGA-Kantin masuk ke list)
+        $dbDepartments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department')->toArray();
+        $requiredDepartments = ['Harvesting', 'Plantation', 'HRGA-Kantin'];
+        $departments = collect($dbDepartments)->merge($requiredDepartments)->unique()->sort()->values()->toArray();
+
+        // REVISI LOKASI KANTOR (Ada CENTRAL)
+        $officeLocations = ['Estate 1', 'Estate 2', 'Estate 3', 'CENTRAL'];
 
         return view('employees.create', compact(
             'contractors',
@@ -120,57 +131,121 @@ class EmployeeController extends Controller
         ));
     }
 
-    public function store(StoreEmployeeRequest $request)
+    public function store(Request $request)
     {
-        $request->validate([
-            'province_id' => 'required',
-            'regency_id'  => 'required',
-            'district_id' => 'required',
-        ]);
+        $rules = [
+            'fingerprint_id'  => 'nullable|string|max:11|unique:employees,fingerprint_id',
+            'name'            => 'required|string|max:255',
+            'nik'             => ['required', 'numeric', Rule::unique('employees')->whereNull('deleted_at')],
+            'birth_date'      => 'required|date',
+            'gender'          => 'required|in:L,P',
+            'address'         => 'required|string',
+            'province_id'     => 'required',
+            'regency_id'      => 'required',
+            'district_id'     => 'required',
+            'pic'             => 'required|string',
+            'department'      => 'required|string',
+            'office_location' => 'required|string',
+            'join_date'       => 'required|date',
+            'position'        => 'required|string',
+            'contractor_id'   => 'required',
+            'group_leader'    => 'required|string',
+            'photo'           => 'required|image|max:10240'
+        ];
 
+        $request->validate($rules);
         $data = $request->all();
 
-        $namaProvinsi  = Province::find($request->province_id)->name ?? null;
-        $namaKabupaten = Regency::find($request->regency_id)->name ?? null;
-        $namaKecamatan = District::find($request->district_id)->name ?? null;
+        // ---------------------------------------------------------
+        // LOGIKA AUTO INCREMENT NO. ID KARYAWAN (Format: YYYYXXXX)
+        // ---------------------------------------------------------
+        $currentYear = date('Y');
 
-        $data['province'] = $namaProvinsi;
-        $data['regency']  = $namaKabupaten;
-        $data['district'] = $namaKecamatan;
+        $lastEmployee = Employee::where('no_id', 'like', $currentYear . '%')
+            ->orderBy('no_id', 'desc')
+            ->first();
+
+        if ($lastEmployee) {
+            $lastSequence = (int) substr($lastEmployee->no_id, 4);
+            $newSequence = $lastSequence + 1;
+        } else {
+            $newSequence = 1;
+        }
+
+        $data['no_id'] = $currentYear . str_pad($newSequence, 4, '0', STR_PAD_LEFT);
+        // ---------------------------------------------------------
+
+        if (empty($data['fingerprint_id'])) $data['fingerprint_id'] = null;
+
+        $data['province'] = Province::find($request->province_id)->name ?? null;
+        $data['regency']  = Regency::find($request->regency_id)->name ?? null;
+        $data['district'] = District::find($request->district_id)->name ?? null;
 
         unset($data['province_id']);
         unset($data['regency_id']);
         unset($data['district_id']);
 
         $data['registration_date'] = now();
-        $data['status'] = 'Aktif';
+        $data['age'] = Carbon::parse($request->birth_date)->age;
 
-        if ($request->birth_date) {
-            $data['age'] = Carbon::parse($request->birth_date)->age;
-        }
-
-        if ($request->join_date && empty($request->max_exit_date)) {
+        if (empty($request->max_exit_date)) {
             $data['max_exit_date'] = Carbon::parse($request->join_date)->addMonths(6);
         }
 
         if ($request->hasFile('photo')) {
-            $path = $request->file('photo')->store('photos', 'public');
-            $data['photo_path'] = $path;
+            $file = $request->file('photo');
+            $filename = time() . '_' . $file->hashName();
+            $file->move(rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/photos', $filename);
+            $data['photo_path'] = 'photos/' . $filename;
         }
         unset($data['photo']);
 
-        $employee = Employee::create($data);
+        // MENGUBAH LOGIKA STATUS (Tidak lagi otomatis Pending)
+        $employee = new Employee($data);
+        $isComplete = $employee->isComplete();
 
-        // --- TAMBAH HISTORY SAAT PERTAMA KALI DAFTAR ---
+        // Jika data lengkap (fingerprint ada), langsung AKTIF. Jika kosong, PENDING.
+        $employee->status = $isComplete ? 'Aktif' : 'Pending';
+        $employee->save();
+
+        $detailStatus = $isComplete ? 'Aktif (Data Lengkap)' : 'Pending (Data/Fingerprint Belum Lengkap)';
+
         EmployeeHistory::create([
             'employee_id' => $employee->id,
             'changed_field' => 'Pendaftaran',
             'old_value' => '-',
-            'new_value' => 'Data Pegawai Didaftarkan'
+            'new_value' => 'Data Didaftarkan sebagai ' . $detailStatus
         ]);
 
-        return redirect()->route('employees.index')
-            ->with('success', 'Pegawai berhasil didaftarkan: ' . $employee->name);
+        return redirect()->route('employees.index')->with('success', "Pegawai berhasil didaftarkan dengan status: $detailStatus");
+    }
+
+    public function checkTrashed(Request $request)
+    {
+        // Cari pegawai yang terhapus (Soft Deleted) berdasarkan NIK
+        $employee = Employee::onlyTrashed()->where('nik', $request->nik)->first();
+
+        if ($employee) {
+            return response()->json(['found' => true, 'id' => $employee->id, 'name' => $employee->name]);
+        }
+        return response()->json(['found' => false]);
+    }
+
+    public function restoreTrashed($id)
+    {
+        // Cari dan hidupkan kembali
+        $employee = Employee::onlyTrashed()->findOrFail($id);
+        $employee->restore();
+
+        // Opsional: Catat histori bahwa dia di-restore
+        EmployeeHistory::create([
+            'employee_id' => $employee->id,
+            'changed_field' => 'Status',
+            'old_value' => 'Terhapus',
+            'new_value' => 'Data Dipulihkan (Re-Hire) oleh Admin'
+        ]);
+
+        return redirect()->route('employees.index')->with('success', "Sistem Berhasil Memulihkan Data Pekerja a.n {$employee->name}!");
     }
 
     public function edit($id)
@@ -182,12 +257,15 @@ class EmployeeController extends Controller
         $currentRegency  = Regency::where('name', $employee->regency)->first();
         $currentDistrict = District::where('name', $employee->district)->first();
 
+        // REVISI JABATAN (Ada Driver dan Other)
         $positions = [
+            'Driver',
             'Ketua Rombongan',
             'Kontraktor',
             'Mandor',
             'Motoris Klotok',
             'Operator',
+            'Other',
             'Pelaksana',
             'Tenaga Borongan',
             'Tenaga Harian',
@@ -196,7 +274,17 @@ class EmployeeController extends Controller
             'Tenaga Timbun'
         ];
 
-        $departments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department');
+        // REVISI DEPARTEMEN (Memaksa HRGA-Kantin masuk ke list)
+        $dbDepartments = \App\Models\TransportRate::whereNotNull('department')->distinct()->pluck('department')->toArray();
+        $requiredDepartments = ['Harvesting', 'Plantation', 'HRGA-Kantin'];
+        $departments = collect($dbDepartments)->merge($requiredDepartments)->unique()->sort()->values()->toArray();
+
+        $api = new \App\Services\InternalApiService();
+        $picsApi = $api->getSupervisors();
+        $pics = collect($picsApi)->sortBy('nama')->values()->all();
+
+        // REVISI LOKASI KANTOR (Ada CENTRAL)
+        $officeLocations = ['Estate 1', 'Estate 2', 'Estate 3', 'CENTRAL'];
 
         return view('employees.edit', compact(
             'employee',
@@ -206,8 +294,143 @@ class EmployeeController extends Controller
             'currentRegency',
             'currentDistrict',
             'positions',
-            'departments'
+            'departments',
+            'pics',
+            'officeLocations'
         ));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $employee = Employee::findOrFail($id);
+
+        $rules = [
+            'fingerprint_id'  => 'nullable|string|max:11|unique:employees,fingerprint_id,' . $id,
+            'name'            => 'required|string|max:255',
+            'nik'             => 'required|numeric',
+            'birth_date'      => 'required|date',
+            'gender'          => 'required|in:L,P',
+            'address'         => 'required|string',
+            'province_id'     => 'required',
+            'regency_id'      => 'required',
+            'district_id'     => 'required',
+            'pic'             => 'required|string',
+            'department'      => 'required|string',
+            'office_location' => 'required|string',
+            'join_date'       => 'required|date',
+            'position'        => 'required|string',
+            'contractor_id'   => 'required',
+            'group_leader'    => 'required|string',
+            'photo'           => 'nullable|image|max:10240'
+        ];
+
+        $request->validate($rules);
+        $data = $request->all();
+
+        if (empty($data['fingerprint_id'])) $data['fingerprint_id'] = null;
+
+        $data['province'] = Province::find($request->province_id)->name ?? $employee->province;
+        $data['regency']  = Regency::find($request->regency_id)->name ?? $employee->regency;
+        $data['district'] = District::find($request->district_id)->name ?? $employee->district;
+
+        unset($data['province_id']);
+        unset($data['regency_id']);
+        unset($data['district_id']);
+
+        $data['age'] = Carbon::parse($request->birth_date)->age;
+
+        if ($request->hasFile('photo')) {
+            $targetPath = rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/';
+            if ($employee->photo_path && file_exists($targetPath . $employee->photo_path)) {
+                unlink($targetPath . $employee->photo_path);
+            }
+            $file = $request->file('photo');
+            $filename = time() . '_' . $file->hashName();
+            $file->move($targetPath . 'photos', $filename);
+            $data['photo_path'] = 'photos/' . $filename;
+        }
+        unset($data['photo']);
+
+        $employee->fill($data);
+        $isComplete = $employee->isComplete();
+
+        // MENGHAPUS LOGIKA "HARUS LEWAT APPROVAL ADMIN"
+        // Sekarang, otomatis Aktif jika lengkap. Jika tidak lengkap, turun lagi jadi Pending.
+        $employee->status = $isComplete ? 'Aktif' : 'Pending';
+
+        $monitoredFields = [
+            'department' => 'Departemen',
+            'office_location' => 'Lokasi Kantor',
+            'position' => 'Jabatan',
+            'contractor_id' => 'Kontraktor',
+            'join_date' => 'Tanggal Masuk',
+            'status' => 'Status Pegawai'
+        ];
+
+        $changesToRecord = [];
+
+        foreach ($monitoredFields as $field => $label) {
+            if ($employee->isDirty($field)) {
+                $oldVal = $employee->getOriginal($field);
+                $newVal = $employee->$field;
+
+                if ($field === 'contractor_id') {
+                    $oldVal = $oldVal ? Contractor::where('code', $oldVal)->first()->name ?? '-' : '-';
+                    $newVal = $newVal ? Contractor::where('code', $newVal)->first()->name ?? '-' : '-';
+                }
+
+                if ($field === 'join_date') {
+                    $oldVal = $oldVal ? Carbon::parse($oldVal)->format('d-M-Y') : '-';
+                    $newVal = $newVal ? Carbon::parse($newVal)->format('d-M-Y') : '-';
+                }
+
+                $changesToRecord[] = [
+                    'employee_id' => $employee->id,
+                    'changed_field' => $label,
+                    'old_value' => (string)$oldVal,
+                    'new_value' => (string)$newVal,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+        }
+
+        $employee->save();
+
+        if (!empty($changesToRecord)) {
+            EmployeeHistory::insert($changesToRecord);
+        }
+
+        return redirect()->route('employees.index')->with('success', 'Data pegawai diperbarui. Status saat ini: ' . $employee->status);
+    }
+
+    public function show($id)
+    {
+        $employee = Employee::with('contractor')->findOrFail($id);
+        $histories = EmployeeHistory::where('employee_id', $id)->orderBy('created_at', 'desc')->get();
+        return view('employees.show', compact('employee', 'histories'));
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $employee = Employee::findOrFail($id);
+
+        // 1. Tangkap alasan dari SweetAlert (berikan default jika kosong)
+        $reason = $request->input('delete_reason');
+        $reasonText = !empty($reason) ? $reason : 'Dihapus oleh Admin tanpa keterangan.';
+
+        // 2. Catat ke Histori sebelum data dikarantina
+        EmployeeHistory::create([
+            'employee_id' => $employee->id,
+            'changed_field' => 'Status',
+            'old_value' => $employee->status,
+            'new_value' => 'Terhapus (Alasan: ' . $reasonText . ')'
+        ]);
+
+        // 3. Eksekusi Soft Delete
+        $employee->delete();
+
+        return redirect()->route('employees.index')->with('success', 'Data pegawai berhasil dihapus dan riwayat pencatatan telah diamankan.');
     }
 
     public function printIdCard($id)
@@ -224,14 +447,11 @@ class EmployeeController extends Controller
             'employee_ids' => 'required|array',
             'employee_ids.*' => 'exists:employees,id',
         ]);
-
         $employees = Employee::whereIn('id', $request->employee_ids)->get();
-
         foreach ($employees as $emp) {
             $emp->printed_at = now();
             $emp->save();
         }
-
         return $this->generateFpdf($employees, 'Batch-ID-Cards.pdf');
     }
 
@@ -262,9 +482,7 @@ class EmployeeController extends Controller
             $i++;
         }
 
-        return response($pdf->Output('S'), 200)
-            ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+        return response($pdf->Output('S'), 200)->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
     private function drawSingleCard($pdf, $x, $y, $emp)
@@ -279,11 +497,19 @@ class EmployeeController extends Controller
         $pdf->SetFont('Arial', 'B', 11);
         $pdf->SetXY($x + 15, $y + 4);
         $pdf->Cell($this->cardW, 5, 'ID CARD PEKERJA', 0, 0, 'C');
-
         $pdf->SetLineWidth(0.5);
         $pdf->Line($x + 39, $y + 9, $x + 39 + 38, $y + 9);
 
-        $photoPath = $emp->photo_path ? storage_path('app/public/' . $emp->photo_path) : null;
+        // ==============================================================
+        // KODE BARU: Mencetak No. ID Karyawan persis di atas foto
+        // ==============================================================
+        $pdf->SetFont('Arial', 'B', 8); // Ukuran font, bisa dikecilkan jika kepanjangan
+        $pdf->SetXY($x + 4, $y + 12);   // Posisi Y diatur ke 12 (karena foto mulai di Y 17)
+        $pdf->Cell(23, 4, $emp->no_id ?? '-', 0, 0, 'C'); // Teks diposisikan Center (Tengah)
+        // ==============================================================
+
+        $targetFile = $emp->photo_path ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/' . $emp->photo_path : null;
+        $photoPath = ($targetFile && file_exists($targetFile)) ? $targetFile : null;
         $pdf->Rect($x + 7, $y + 17, 17, 22);
 
         if ($photoPath && file_exists($photoPath)) {
@@ -302,20 +528,24 @@ class EmployeeController extends Controller
         $labelX = $x + 33;
         $valueX = $x + 33 + 19;
         $currentY = $y + 11.5;
-        $lineHeight = 3.2;
-        $valueWidth = 31;
 
+        // SPASI DIRAPATKAN MENJADI 3.0 AGAR MUAT 10 BARIS
+        $lineHeight = 3.0;
+        $valueWidth = 31;
         $pdf->SetFont('Arial', 'B', 5.5);
 
+        // PENAMBAHAN LOKASI KERJA DAN KECAMATAN
         $dataRows = [
             ['lbl' => 'NAMA', 'val' => strtoupper($emp->name)],
             ['lbl' => 'NIK', 'val' => $emp->nik],
             ['lbl' => 'Tgl. Lahir', 'val' => $emp->birth_date ? Carbon::parse($emp->birth_date)->format('d-M-Y') : '-'],
             ['lbl' => 'Alamat', 'val' => $emp->address ?? '-'],
+            ['lbl' => 'Kecamatan', 'val' => $emp->district ?? '-'],
             ['lbl' => 'Kab/Kota', 'val' => $emp->regency ?? '-'],
             ['lbl' => 'Provinsi', 'val' => $emp->province ?? '-'],
             ['lbl' => 'Kontraktor', 'val' => $emp->contractor ? $emp->contractor->name : '-'],
             ['lbl' => 'Departemen', 'val' => $emp->department ?? '-'],
+            ['lbl' => 'Lokasi Kerja', 'val' => $emp->office_location ?? '-'],
         ];
 
         foreach ($dataRows as $row) {
@@ -325,126 +555,11 @@ class EmployeeController extends Controller
             $pdf->Cell(2, $lineHeight, ':', 0, 0, 'L');
             $pdf->SetXY($valueX, $yStart);
             $pdf->MultiCell($valueWidth, $lineHeight, $row['val'], 0, 'L');
-
-            $yAfter = $pdf->GetY();
-            if ($yAfter > $yStart + $lineHeight) {
-                $currentY = $yAfter;
-            } else {
-                $currentY = $yStart + $lineHeight;
-            }
+            $currentY = ($pdf->GetY() > $yStart + $lineHeight) ? $pdf->GetY() : $yStart + $lineHeight;
         }
 
         $pdf->SetFont('Arial', 'B', 5);
         $pdf->SetXY($x + $this->cardW - 42, $y + $this->cardH - 8);
         $pdf->MultiCell(40, 2.5, "No. Darurat:\n0852-6703-3526 (HRD)\n0813-7327-3309 (Safety)", 0, 'R');
-    }
-
-    public function update(Request $request, $id)
-    {
-        $employee = Employee::findOrFail($id);
-
-        $request->validate([
-            'nik' => 'required|numeric',
-            'name' => 'required|string|max:255',
-            'gender' => 'required|in:L,P',
-            'province_id' => 'required',
-            'regency_id' => 'required',
-            'district_id' => 'required',
-        ]);
-
-        $data = $request->all();
-
-        $provinsi = Province::find($request->province_id);
-        $kabupaten = Regency::find($request->regency_id);
-        $kecamatan = District::find($request->district_id);
-
-        $data['province'] = $provinsi ? $provinsi->name : $employee->province;
-        $data['regency']  = $kabupaten ? $kabupaten->name : $employee->regency;
-        $data['district'] = $kecamatan ? $kecamatan->name : $employee->district;
-
-        unset($data['province_id']);
-        unset($data['regency_id']);
-        unset($data['district_id']);
-
-        if ($request->birth_date) {
-            $data['age'] = Carbon::parse($request->birth_date)->age;
-        }
-
-        if ($request->hasFile('photo')) {
-            if ($employee->photo_path && Storage::disk('public')->exists($employee->photo_path)) {
-                Storage::disk('public')->delete($employee->photo_path);
-            }
-            $data['photo_path'] = $request->file('photo')->store('photos', 'public');
-        }
-        unset($data['photo']);
-
-        // --- LOGIKA PENCATATAN HISTORY ---
-        $employee->fill($data); // Isi data baru ke model tanpa langsung save
-
-        $monitoredFields = [
-            'department' => 'Departemen',
-            'office_location' => 'Lokasi Kantor',
-            'position' => 'Jabatan',
-            'contractor_id' => 'Kontraktor'
-        ];
-
-        $changesToRecord = [];
-
-        foreach ($monitoredFields as $field => $label) {
-            if ($employee->isDirty($field)) { // Jika data field ini berubah
-                $oldVal = $employee->getOriginal($field);
-                $newVal = $employee->$field;
-
-                // Khusus Kontraktor, kita ambil namanya biar enak dibaca HRD
-                if ($field === 'contractor_id') {
-                    $oldName = $oldVal ? Contractor::find($oldVal)->name ?? '-' : '-';
-                    $newName = $newVal ? Contractor::find($newVal)->name ?? '-' : '-';
-                    $oldVal = $oldName;
-                    $newVal = $newName;
-                }
-
-                $changesToRecord[] = [
-                    'employee_id' => $employee->id,
-                    'changed_field' => $label,
-                    'old_value' => (string)$oldVal,
-                    'new_value' => (string)$newVal,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-            }
-        }
-
-        $employee->save(); // Save data barunya ke database
-
-        // Simpan semua riwayat perubahannya
-        if (!empty($changesToRecord)) {
-            EmployeeHistory::insert($changesToRecord);
-        }
-
-        return redirect()->route('employees.index')
-            ->with('success', 'Data pegawai berhasil diperbarui: ' . $employee->name);
-    }
-
-    public function show($id)
-    {
-        // Menampilkan halaman riwayat (History)
-        $employee = Employee::with('contractor')->findOrFail($id);
-
-        // Ambil riwayat diurutkan dari yang terbaru
-        $histories = EmployeeHistory::where('employee_id', $id)
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        return view('employees.show', compact('employee', 'histories'));
-    }
-
-    public function destroy($id)
-    {
-        $employee = Employee::findOrFail($id);
-        if ($employee->photo_path && Storage::disk('public')->exists($employee->photo_path)) {
-            Storage::disk('public')->delete($employee->photo_path);
-        }
-        $employee->delete();
-        return redirect()->route('employees.index')->with('success', 'Data berhasil dihapus');
     }
 }

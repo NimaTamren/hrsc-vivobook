@@ -6,6 +6,7 @@ use App\Models\RatePeriod;
 use App\Models\TransportRate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 class TransportRateController extends Controller
@@ -35,30 +36,37 @@ class TransportRateController extends Controller
     // public function edit(...) { ... }
 
     // --- REVISI 1: UPDATE & AUTO-ARCHIVE ---
+    // --- REVISI 1: UPDATE, UPLOAD PDF, & AUTO-ARCHIVE ---
     public function update(Request $request, RatePeriod $rate)
     {
-        // REVISI FIX ERROR: Jaring pengaman jika tabel kosong / tidak ada input rates
         if (!$request->has('rates') || empty($request->rates)) {
-            return redirect()->route('rates.index')->with('error', 'Gagal menyimpan: Belum ada rute wilayah yang ditambahkan pada periode ini.');
+            return redirect()->route('rates.index')->with('error', 'Gagal menyimpan: Belum ada rute wilayah.');
         }
 
-        // Validasi array input dari tabel
+        // Tambahkan validasi dokumen PDF (Maks 5MB)
         $data = $request->validate([
             'rates.*.amount_in' => 'required|numeric|min:0',
             'rates.*.amount_out' => 'required|numeric|min:0',
+            'document' => 'nullable|file|mimes:pdf|max:5120',
         ]);
 
         $activePeriod = $rate;
 
-        DB::transaction(function () use ($data, $activePeriod) {
+        // Proses Upload File PDF Baru
+        $newDocumentPath = $activePeriod->document_path; // Bawaan pakai yang lama dulu
+        if ($request->hasFile('document')) {
+            $newDocumentPath = $request->file('document')->store('rate_documents', 'public');
+        }
 
-            // A. BUAT ARSIP OTOMATIS (SNAPSHOT SEBELUM PERUBAHAN)
-            // Kita simpan kondisi harga LAMA sebelum di-update
+        DB::transaction(function () use ($data, $activePeriod, $newDocumentPath) {
+
+            // A. BUAT ARSIP (Copy Dokumen Lama ke Arsip)
             $archivePeriod = RatePeriod::create([
-                'name' => 'Arsip per ' . Carbon::now()->format('d M Y H:i'), // Nama otomatis
+                'name' => 'Arsip per ' . Carbon::now()->format('d M Y H:i'),
                 'start_date' => $activePeriod->start_date,
                 'end_date' => Carbon::now(),
                 'is_active' => false,
+                'document_path' => $activePeriod->document_path, // Kunci PDF periode lama di sini
             ]);
 
             // Copy data LAMA ke periode arsip baru
@@ -80,11 +88,12 @@ class TransportRateController extends Controller
                 ]);
             }
 
-            // Update timestamp periode aktif
-            $activePeriod->touch();
+            // Update timestamp & Surat PDF Baru di periode aktif
+            $activePeriod->document_path = $newDocumentPath;
+            $activePeriod->save();
         });
 
-        return redirect()->route('rates.index')->with('success', 'Perubahan disimpan! Data harga sebelumnya telah otomatis diarsipkan.');
+        return redirect()->route('rates.index')->with('success', 'Harga dan Surat Pengesahan berhasil diupdate!');
     }
 
     // --- REVISI 4: COMPARE HISTORY ---
@@ -120,6 +129,25 @@ class TransportRateController extends Controller
         $plantationRates = $period->rates->where('department', 'Plantation')->sortBy('origin');
 
         return view('rates.show', compact('period', 'harvestingRates', 'plantationRates', 'comparisonData'));
+    }
+
+    // --- FITUR BARU: BACA PDF (Bypass Split Directory) ---
+    public function viewDocument($id)
+    {
+        $period = RatePeriod::findOrFail($id);
+
+        if (!$period->document_path) {
+            return abort(404, 'Dokumen PDF tidak ditemukan di database.');
+        }
+
+        $path = storage_path('app/public/' . $period->document_path);
+
+        if (!file_exists($path)) {
+            return abort(404, 'File fisik PDF tidak ditemukan di server.');
+        }
+
+        // Tampilkan file PDF langsung di browser
+        return response()->file($path);
     }
 
     // --- REVISI 2 & 3: TAMBAH WILAYAH FLEXIBLE ---

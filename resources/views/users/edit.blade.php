@@ -35,11 +35,6 @@
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                     required>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Lokasi Kerja</label>
-                                <input type="text" name="location" value="{{ old('location', $user->location) }}"
-                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            </div>
 
                             <div class="pt-4 border-t">
                                 <label class="block text-sm font-medium text-gray-700">Status Akun</label>
@@ -132,4 +127,32 @@
             </form>
         </div>
     </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const adminCheckbox = document.getElementById('is_admin');
+            const permissionCheckboxes = document.querySelectorAll('input[name^="permissions"]');
+
+            function togglePermissions() {
+                if (adminCheckbox.checked) {
+                    permissionCheckboxes.forEach(cb => {
+                        cb.checked = true; // Otomatis centang semua
+                        cb.disabled = true; // Kunci checkbox agar tidak bisa diubah
+                        cb.closest('label').classList.add('opacity-50', 'bg-gray-100',
+                            'cursor-not-allowed');
+                    });
+                } else {
+                    permissionCheckboxes.forEach(cb => {
+                        cb.disabled = false; // Buka kunci
+                        cb.closest('label').classList.remove('opacity-50', 'bg-gray-100',
+                            'cursor-not-allowed');
+                    });
+                }
+            }
+
+            // Jalankan saat halaman pertama kali dimuat & saat dicentang
+            adminCheckbox.addEventListener('change', togglePermissions);
+            togglePermissions();
+        });
+    </script>
 </x-app-layout>

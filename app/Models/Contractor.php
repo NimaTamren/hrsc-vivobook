@@ -11,9 +11,10 @@ class Contractor extends Model
 
     protected $guarded = [];
 
-    // Relasi: Satu kontraktor punya banyak karyawan
+    // REVISI: Beritahu Laravel bahwa relasi ini menggunakan kolom 'contractor_id' dan 'code'
     public function employees()
     {
-        return $this->hasMany(Employee::class);
+        // Parameter: (NamaModel, foreign_key_di_karyawan, local_key_di_kontraktor)
+        return $this->hasMany(Employee::class, 'contractor_id', 'code');
     }
 }

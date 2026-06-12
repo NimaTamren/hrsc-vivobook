@@ -16,16 +16,18 @@ class PermitController extends Controller
     public function create()
     {
         $regencies = Regency::where('province_id', '18')->get();
-        $contractors = Contractor::orderBy('name')->get();
+
+        $contractors = Contractor::whereHas('employees', function ($query) {
+            $query->whereIn('status', ['Aktif', 'Active', 'Pending']);
+        })->orderBy('name')->get();
 
         $permitHistory = Permit::whereNotNull('letter_reference')
             ->where('letter_reference', '!=', '')
-            ->select('letter_reference', 'contractor_name', 'destination', 'created_at', DB::raw('count(*) as total_people'))
-            ->groupBy('letter_reference', 'contractor_name', 'destination', 'created_at')
-            ->latest() // Urutkan dari yang terbaru
-            ->paginate(10); // Batasi 10 per halaman (otomatis bikin link page)
+            ->select('letter_reference', 'contractor_name', 'destination', DB::raw('MAX(created_at) as created_at'), DB::raw('count(*) as total_people'))
+            ->groupBy('letter_reference', 'contractor_name', 'destination')
+            ->orderBy('created_at', 'desc')
+            ->paginate(10);
 
-        // Kita kirim variable baru bernama $permitHistory
         return view('permits.create', compact('regencies', 'permitHistory', 'contractors'));
     }
 
@@ -34,26 +36,25 @@ class PermitController extends Controller
     {
         $query = Permit::query();
 
-        // Filter Pencarian (Opsional, jika nanti butuh cari nomor surat)
         if ($request->filled('search')) {
             $query->where('letter_reference', 'like', '%' . $request->search . '%')
                 ->orWhere('contractor_name', 'like', '%' . $request->search . '%');
         }
 
-        // Ambil data dikelompokkan per Surat
+        // REVISI: Sama seperti di atas, amankan groupBy nya
         $histories = $query->select(
             'letter_reference',
             'contractor_name',
             'destination',
-            'created_at',
             'type',
+            DB::raw('MAX(created_at) as created_at'),
             DB::raw('count(*) as total_people'),
-            DB::raw('GROUP_CONCAT(guest_name SEPARATOR ", ") as guest_names') // Opsional: Intip nama tamu
+            DB::raw('GROUP_CONCAT(guest_name SEPARATOR ", ") as guest_names')
         )
             ->whereNotNull('letter_reference')
-            ->groupBy('letter_reference', 'contractor_name', 'destination', 'created_at', 'type')
-            ->latest()
-            ->paginate(10); // Paging 10 per halaman
+            ->groupBy('letter_reference', 'contractor_name', 'destination', 'type')
+            ->orderBy('created_at', 'desc')
+            ->paginate(10);
 
         return view('permits.history', compact('histories'));
     }
@@ -63,10 +64,8 @@ class PermitController extends Controller
     {
         $request->validate([
             'contractor_name' => 'required|string',
-            'department' => 'nullable|string',
-            'office_location' => 'nullable|string',
-            'type' => 'required|in:Keluar Kembali,Keluar Selamanya',
-            'participants' => 'required|string',
+            'type'            => 'required|in:Keluar Kembali,Keluar Selamanya',
+            'participants'    => 'required|string',
         ]);
 
         $participants = json_decode($request->participants, true);
@@ -76,58 +75,39 @@ class PermitController extends Controller
         }
 
         // 1. SIAPKAN KOMPONEN NOMOR SURAT
-        $initial = $this->getInitials($request->contractor_name); // Ambil inisial Vendor
-        $romawi = $this->getRomawi(now()->month); // Bulan Romawi
-        $year = now()->year; // Tahun
+        $initial = $this->getInitials($request->contractor_name);
+        $romawi  = $this->getRomawi(now()->month);
+        $year    = now()->year;
         $staticStr = "PERMIT";
 
-        // Format yang dicari untuk urutan: %/INITIAL/PERMIT/ROMAWI/TAHUN
-        // Kita cari nomor terakhir di TAHUN ini untuk mereset counter setiap ganti tahun
         $lastPermit = Permit::whereYear('created_at', $year)
             ->where('letter_reference', 'LIKE', "%/$initial/$staticStr/$romawi/$year")
             ->orderBy('id', 'desc')
             ->first();
 
-        // 2. HITUNG NOMOR URUT (0001)
-        if ($lastPermit) {
-            // Pecah string: 0001/PTP/PERMIT/II/2026
-            // Ambil bagian pertama (0001)
-            $parts = explode('/', $lastPermit->letter_reference);
-            $lastNumber = intval($parts[0]);
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-
-        // Format: 0001/ABC/PERMIT/II/2026
+        $newNumber = $lastPermit ? intval(explode('/', $lastPermit->letter_reference)[0]) + 1 : 1;
         $letterReference = sprintf("%04d/%s/%s/%s/%s", $newNumber, $initial, $staticStr, $romawi, $year);
 
-        // 3. SIMPAN DATA
+        // 2. SIMPAN DATA BULK
         foreach ($participants as $person) {
-            $employeeId = isset($person['employee_id']) && $person['employee_id'] ? $person['employee_id'] : null;
-            $guestName = isset($person['guest_name']) ? $person['guest_name'] : null;
-            $category = $person['permission_category'] ?? 'Izin';
-            $notes = $person['notes'] ?? '-';
-            $personDestination = $person['destination'] ?? $request->destination ?? '-';
-
             Permit::create([
-                'letter_reference' => $letterReference,
-                'employee_id' => $employeeId,
-                'guest_name' => $guestName,
-                'contractor_name' => $request->contractor_name,
-                'department' => $request->department,
-                'office_location' => $request->office_location,
-                'destination' => $personDestination,
-                'permission_category' => $category,
-                'notes' => $notes,
-                'type' => $request->type,
-                'date_out' => now(),
-                'status' => ($request->type == 'Keluar Selamanya') ? 'Closed' : 'Open',
+                'letter_reference'    => $letterReference,
+                'employee_id'         => $person['id'],
+                'contractor_name'     => $request->contractor_name,
+                'department'          => $person['department'] ?? '-',
+                'office_location'     => $person['office_location'] ?? '-',
+                // REVISI: Ambil data dari tabel frontend, jika kosong beri strip (-)
+                'destination'         => !empty($person['destination']) ? $person['destination'] : '-',
+                'permission_category' => 'Izin',
+                'notes'               => !empty($person['notes']) ? $person['notes'] : '-',
+                'type'                => $request->type,
+                'date_out'            => now(),
+                'status'              => ($request->type == 'Keluar Selamanya') ? 'Closed' : 'Open',
             ]);
 
-            // Auto Non-Aktif jika Keluar Selamanya
-            if ($request->type == 'Keluar Selamanya' && $employeeId) {
-                $employee = Employee::find($employeeId);
+            // 3. LOGIKA UPDATE STATUS (DINAMIS)
+            if ($request->type == 'Keluar Selamanya' && isset($person['id'])) {
+                $employee = Employee::find($person['id']);
                 if ($employee) {
                     $employee->update(['status' => 'Non-Aktif']);
                 }
@@ -176,7 +156,6 @@ class PermitController extends Controller
         return $map[$month];
     }
 
-    // --- API & PRINT --- (Tidak Berubah)
     public function searchEmployee(Request $request)
     {
         $keyword = $request->query('query');
@@ -186,8 +165,9 @@ class PermitController extends Controller
             return response()->json([]);
         }
 
+        // REVISI: Tambahkan 'Pending' ke dalam filter status
         $query = Employee::select('id', 'name', 'nik', 'no_id')
-            ->where('status', 'Aktif');
+            ->whereIn('status', ['Aktif', 'Active', 'Pending']);
 
         if ($contractorId) {
             $query->where('contractor_id', $contractorId);
@@ -208,11 +188,14 @@ class PermitController extends Controller
     public function getEmployeesByContractor(Request $request)
     {
         $request->validate(['contractor_id' => 'required']);
+
+        // REVISI: Tambahkan 'Pending' ke dalam array status
         $employees = Employee::where('contractor_id', $request->contractor_id)
-            ->where('status', 'Aktif')
-            ->select('id', 'name', 'nik', 'no_id', 'position')
+            ->whereIn('status', ['Aktif', 'Pending'])
+            ->select('id', 'name', 'no_id', 'nik', 'position', 'department', 'office_location')
             ->orderBy('name')
             ->get();
+
         return response()->json($employees);
     }
 

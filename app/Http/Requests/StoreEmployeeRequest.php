@@ -14,7 +14,6 @@ class StoreEmployeeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'no_id' => 'required|string|unique:employees,no_id',
             'nik' => 'required|string|unique:employees,nik',
             'name' => 'required|string|max:255',
             'gender' => 'required|in:L,P',
@@ -26,7 +25,7 @@ class StoreEmployeeRequest extends FormRequest
             'group_leader' => 'required|string',
 
             // Validasi Foto: Wajib, tipe gambar, max 2MB
-            'photo' => 'required|image|mimes:jpg,png,jpeg|max:2048',
+            'photo' => 'required|image|mimes:jpg,png,jpeg|max:5120',
 
             // Semua field sekarang REQUIRED (Wajib Isi)
             'birth_date' => 'required|date|before_or_equal:-18 years',

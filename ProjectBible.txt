@@ -112,3 +112,8 @@ TO DO LIST:
 7. tambahkan tombol Kembali kehalaman utaman yang mudah dimengerti user
 8. tambahkan menu user management untuk login multi user dan role
 9. Klaim Tranport - buat seperti permit, jadi tiap surat claim yang tergenerate punya nomor sendiri yang dibuat secara otomatis
+
+Revisi UI:
+- Page Permit & Claim Transport dibuat menjadi table ceklis
+
+* | vendor/; node_modules/; .git/; .vscode/; storage/framework/; public/photos/**; storage/logs/**

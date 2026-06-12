@@ -3,44 +3,55 @@
 namespace App\Providers;
 
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
 use App\Models\User;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void
-    {
-    }
+    /**
+     * Register any application services.
+     */
+    public function register(): void {}
 
+    /**
+     * Bootstrap any application services.
+     */
     public function boot(): void
     {
-        if ($this->app->environment('production')) {
-            URL::forceScheme('https');
-        }
-
-        // Definisi Satpam Utama (Admin)
-        Gate::define('admin-only', function (User $user) {
-            return $user->is_admin;
+        // 1. KUNCI MASTER: Berikan akses ke semua menu JIKA dia adalah Super Admin email ATAU dicentang sebagai Administrator
+        Gate::before(function ($user, $ability) {
+            if ($user->email === 'adminhrsc@gmail.com' || $user->is_admin) {
+                return true;
+            }
         });
 
-        // Definisi Satpam per Fitur (Memanggil fungsi hasAccess dari User.php)
-        Gate::define('access-registration', function (User $user) {
-            return $user->hasAccess('registration'); // Sesuaikan dengan nama key di database
+        // 2. AKSES MENU BIASA
+        Gate::define('access-registration', function ($user) {
+            // Jika bukan admin, cek apakah dia punya hak akses 'registration' dari database
+            $perms = $user->permissions ?? [];
+            return isset($perms['registration']) && $perms['registration'] === 'full';
         });
 
-        Gate::define('access-permit', function (User $user) {
-            return $user->hasAccess('permit');
+        Gate::define('access-permit', function ($user) {
+            $perms = $user->permissions ?? [];
+            return isset($perms['permit']) && $perms['permit'] === 'full';
         });
 
-        Gate::define('access-claim', function (User $user) {
-            return $user->hasAccess('claim');
+        Gate::define('access-claim', function ($user) {
+            $perms = $user->permissions ?? [];
+            return isset($perms['claim']) && $perms['claim'] === 'full';
         });
 
-        Gate::define('access-rates', function (User $user) {
-            // Biasanya manage rates ini sepasang sama claim, atau buat permission terpisah.
-            // Asumsi: Kita buat permission 'rates' khusus untuk manage harga.
-            return $user->hasAccess('rates'); 
+        Gate::define('access-rates', function ($user) {
+            $perms = $user->permissions ?? [];
+            return isset($perms['rates']) && $perms['rates'] === 'full';
+        });
+
+        // 3. AKSES MENU KHUSUS ADMIN
+        Gate::define('admin-only', function ($user) {
+            // Gerbang ini murni hanya untuk yang is_admin bernilai true
+            return (bool) $user->is_admin;
         });
     }
 }

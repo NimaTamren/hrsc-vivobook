@@ -37,27 +37,27 @@ class UserController extends Controller
             'username' => ['nullable', 'string', 'max:255', Rule::unique('users')->ignore($user->id)],
             'email'    => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'status'   => 'required|in:active,pending,inactive',
-            'password' => 'nullable|min:6', // Password opsional
+            'password' => 'nullable|min:6',
         ]);
 
         $user->name     = $request->name;
         $user->username = $request->username;
         $user->email    = $request->email;
         $user->status   = $request->status;
-        $user->is_admin = $request->has('is_admin');
+        $isAdmin        = $request->has('is_admin');
+        $user->is_admin = $isAdmin;
 
-        // 2. Update Password
         if ($request->filled('password')) {
             $user->password = Hash::make($request->password);
         }
 
-        // 3. Update Hak Akses (Permissions)
-        // Logika: Jika ada input permissions, simpan. Jika tidak ada (uncheck semua), kosongkan array.
-        if ($request->has('permissions')) {
-            $user->permissions = $request->permissions;
+        // --- LOGIKA HAK AKSES BARU ---
+        if ($isAdmin) {
+            // Jika dia Admin, otomatis berikan "Kunci Master" (Atau bisa dikosongkan jika sistem gate-mu mendeteksi is_admin)
+            $user->permissions = ['registration' => 'full', 'permit' => 'full', 'claim' => 'full', 'rates' => 'full'];
         } else {
-            // Jika user biasa (bukan admin) atau admin yang aksesnya dicabut manual
-            $user->permissions = [];
+            // Jika user biasa, simpan sesuai centangan
+            $user->permissions = $request->has('permissions') ? $request->permissions : [];
         }
 
         $user->save();
@@ -92,7 +92,7 @@ class UserController extends Controller
             'name'     => 'required|string|max:255',
             'username' => 'nullable|string|max:255|unique:users',
             'email'    => 'required|email|unique:users',
-            'password' => 'required|min:6', // Password Wajib saat create
+            'password' => 'required|min:6',
             'status'   => 'required|in:active,pending,inactive',
         ]);
 
@@ -103,14 +103,14 @@ class UserController extends Controller
         $user->status   = $request->status;
         $user->password = Hash::make($request->password);
 
-        // Checkbox Admin
-        $user->is_admin = $request->has('is_admin');
+        $isAdmin        = $request->has('is_admin');
+        $user->is_admin = $isAdmin;
 
-        // Hak Akses
-        if ($request->has('permissions')) {
-            $user->permissions = $request->permissions;
+        // --- LOGIKA HAK AKSES BARU ---
+        if ($isAdmin) {
+            $user->permissions = ['registration' => 'full', 'permit' => 'full', 'claim' => 'full', 'rates' => 'full'];
         } else {
-            $user->permissions = [];
+            $user->permissions = $request->has('permissions') ? $request->permissions : [];
         }
 
         $user->save();

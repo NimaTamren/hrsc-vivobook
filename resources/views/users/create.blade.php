@@ -114,4 +114,32 @@
             </form>
         </div>
     </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const adminCheckbox = document.getElementById('is_admin');
+            const permissionCheckboxes = document.querySelectorAll('input[name^="permissions"]');
+
+            function togglePermissions() {
+                if (adminCheckbox.checked) {
+                    permissionCheckboxes.forEach(cb => {
+                        cb.checked = true;
+                        cb.disabled = true;
+                        cb.closest('label').classList.add('opacity-50', 'bg-gray-100',
+                            'cursor-not-allowed');
+                    });
+                } else {
+                    permissionCheckboxes.forEach(cb => {
+                        cb.checked = false; // Kosongkan kembali jika batal jadi admin
+                        cb.disabled = false;
+                        cb.closest('label').classList.remove('opacity-50', 'bg-gray-100',
+                            'cursor-not-allowed');
+                    });
+                }
+            }
+
+            adminCheckbox.addEventListener('change', togglePermissions);
+            togglePermissions();
+        });
+    </script>
 </x-app-layout>

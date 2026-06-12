@@ -1,41 +1,39 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Transport Claim Form') }}
+            {{ __('Transport Claim: Input Rombongan') }}
         </h2>
     </x-slot>
 
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
+    {{-- CSS Tom Select (Agar bisa di-search dan estetik) --}}
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
     <style>
-        /* Style Suggestion List (Tetap dipertahankan untuk fitur cari pegawai) */
-        #suggestion-list {
-            position: absolute;
-            background: white;
-            border: 1px solid #d1d5db;
-            width: 100%;
-            max-height: 200px;
-            overflow-y: auto;
-            z-index: 50;
-            border-radius: 0 0 0.5rem 0.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            display: none;
+        .ts-control {
+            border-radius: 0.5rem !important;
+            padding: 0.75rem !important;
+            border-color: #d1d5db !important;
+            font-size: 0.875rem !important;
+            font-weight: 700 !important;
+            color: #1f2937 !important;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
         }
 
-        .suggestion-item {
-            padding: 8px 12px;
-            cursor: pointer;
-            border-bottom: 1px solid #f3f4f6;
+        .ts-control.focus {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 1px #6366f1 !important;
         }
 
-        .suggestion-item:hover {
-            background-color: #eff6ff;
-            /* blue-50 */
+        .ts-wrapper.single .ts-control:after {
+            border-color: #4b5563 transparent transparent transparent !important;
         }
     </style>
 
-    <div class="py-8 bg-gray-100 min-h-screen">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+    <div class="py-6 md:py-12 bg-gray-50 min-h-screen">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- ALERT SUCCESS/ERROR --}}
             @if (session('success'))
@@ -61,418 +59,320 @@
 
             <form action="{{ route('claims.store') }}" method="POST" id="claimForm">
                 @csrf
-                <input type="hidden" name="employee_id" id="employee_db_id">
+                <input type="hidden" name="participants" id="participants_json">
 
-                <div class="bg-white shadow-xl rounded-xl overflow-hidden border border-gray-200">
-                    <div class="bg-gray-800 px-8 py-5 border-b border-gray-700 flex justify-between items-center">
-                        <div class="flex items-center text-white font-bold text-xl tracking-wide">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 mr-3 text-yellow-400" fill="none"
-                                viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            Form Pengajuan Klaim Transport
+                {{-- PANEL 1: PENGATURAN KLAIM --}}
+                <div class="bg-white p-5 sm:p-6 rounded-xl shadow-sm border-t-4 border-indigo-600 mb-6">
+                    <h3 class="text-base sm:text-lg font-bold text-gray-800 mb-6 flex items-center">
+                        <span
+                            class="bg-indigo-100 text-indigo-700 w-8 h-8 flex items-center justify-center rounded-full mr-3 text-sm">1</span>
+                        Pengaturan Pengajuan Klaim
+                    </h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-6">
+                        <div class="md:col-span-2">
+                            <label class="block font-bold text-xs text-gray-700 uppercase mb-2">Filter Vendor
+                                (Wajib)</label>
+                            <select id="main_contractor_id" class="w-full">
+                                <option value="">-- Ketik untuk Mencari Vendor --</option>
+                                @foreach ($contractors as $c)
+                                    <option value="{{ $c->code }}">{{ $c->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-xs text-gray-700 uppercase mb-2">Jenis Klaim</label>
+                            <select name="type" id="claim_type" onchange="renderTable()"
+                                class="w-full border-gray-300 focus:border-yellow-500 focus:ring-yellow-500 rounded-lg p-3 font-bold text-indigo-900 bg-yellow-50 transition-colors">
+                                <option value="CLAIM_IN">Kedatangan (IN)</option>
+                                <option value="CLAIM_OUT">Kepulangan (OUT)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-xs text-gray-700 uppercase mb-2">Tgl Pengajuan</label>
+                            <input type="text" name="date_claim" id="date_claim"
+                                class="w-full border-gray-300 rounded-lg p-3 font-bold text-gray-800 bg-white cursor-pointer"
+                                placeholder="Pilih Tanggal..." required>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <label class="block font-bold text-xs text-gray-700 uppercase mb-2">Catatan Klaim
+                            (Opsional)</label>
+                        <input type="text" name="notes" placeholder="Contoh: Klaim rombongan bulan Maret..."
+                            class="w-full border-gray-300 rounded-lg p-3 text-gray-800 bg-gray-50">
+                    </div>
+                </div>
+
+                {{-- PANEL 2: TABEL KARYAWAN --}}
+                <div class="bg-white p-5 sm:p-6 rounded-xl shadow-sm border-t-4 border-green-500">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
+                        <h3 class="text-base sm:text-lg font-bold text-gray-800 flex items-center">
+                            <span
+                                class="bg-green-100 text-green-700 w-8 h-8 flex items-center justify-center rounded-full mr-3 text-sm">2</span>
+                            Pilih Karyawan
+                        </h3>
+                        <div
+                            class="text-xs sm:text-sm font-bold text-gray-600 bg-gray-100 px-4 py-2 rounded-lg self-start sm:self-auto">
+                            Terpilih: <span id="count-badge" class="text-green-600 text-lg">0</span> Orang
                         </div>
                     </div>
 
-                    <div class="p-8 lg:p-10">
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-y-12 lg:gap-y-0">
+                    {{-- MOBILE SCROLLABLE TABLE --}}
+                    <div class="overflow-x-auto border border-gray-200 rounded-lg shadow-inner">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm whitespace-nowrap">
+                            <thead class="bg-gray-800 text-white">
+                                <tr>
+                                    <th class="px-4 py-3 text-center w-10">
+                                        <input type="checkbox" id="selectAll" onclick="toggleAll(this)"
+                                            class="rounded border-gray-400 text-green-500 focus:ring-green-500 bg-gray-700 w-5 h-5 cursor-pointer">
+                                    </th>
+                                    <th class="px-4 py-3 text-left font-semibold tracking-wider">No ID / NIK</th>
+                                    <th class="px-4 py-3 text-left font-semibold tracking-wider">Nama Karyawan</th>
+                                    <th class="px-4 py-3 text-left font-semibold tracking-wider">Dept. & Posisi</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-yellow-400 tracking-wider">
+                                        Provinsi (KTP)</th>
+                                    <th class="px-4 py-3 text-right font-semibold text-yellow-400 tracking-wider">Harga
+                                        Klaim</th>
+                                    <th class="px-4 py-3 text-center font-semibold tracking-wider">Status / Info</th>
+                                </tr>
+                            </thead>
+                            <tbody id="employee_table_body" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="7" class="px-4 py-8 text-center text-gray-500 italic">
+                                        Silakan pilih Kontraktor di atas terlebih dahulu.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
-                            {{-- BAGIAN KIRI: DATA KARYAWAN --}}
-                            <div class="lg:border-r lg:border-gray-200 lg:pr-12">
-                                <h4
-                                    class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    1. Data Karyawan
-                                </h4>
-                                <div class="space-y-5">
-                                    <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 relative">
-                                        <label class="block text-sm font-bold text-gray-700 mb-2">Cari Pegawai (Ketik ID
-                                            / Nama)</label>
-                                        <div class="flex shadow-sm rounded-md relative">
-                                            <input type="text" id="search_no_id" autocomplete="off"
-                                                class="flex-1 block w-full px-4 py-3 rounded-l-md border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
-                                                placeholder="Ketik minimal 2 karakter..." required>
-                                            <button type="button" id="btn-search"
-                                                class="inline-flex items-center px-6 py-3 border border-transparent text-sm font-bold rounded-r-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none transition tracking-wide">CARI</button>
-                                        </div>
-                                        <div id="suggestion-list"></div>
-                                    </div>
+                    {{-- TOMBOL SUBMIT BAWAH --}}
+                    <div
+                        class="mt-8 flex flex-col-reverse sm:flex-row justify-between items-center gap-4 border-t border-gray-200 pt-6">
+                        <a href="{{ route('claims.record') }}"
+                            class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3.5 border-2 border-blue-500 text-sm font-bold rounded-lg text-blue-700 hover:bg-blue-50 transition">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                                </path>
+                            </svg>
+                            LIHAT REKAP DATA
+                        </a>
 
-                                    <div class="space-y-3 pt-4">
-                                        @foreach (['nik' => 'NIK', 'name' => 'Nama Lengkap', 'gender' => 'Jenis Kelamin', 'dob' => 'Tanggal Lahir', 'join_date' => 'Tanggal Masuk', 'address' => 'Alamat', 'district' => 'Kecamatan', 'status' => 'Status'] as $id => $label)
-                                            <div
-                                                class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 border-b border-gray-100 pb-3 last:border-0">
-                                                <label
-                                                    class="w-full sm:w-1/3 text-xs font-bold text-gray-500 uppercase pt-2">{{ $label }}</label>
-                                                @if ($id == 'address')
-                                                    <textarea id="{{ $id }}" rows="2"
-                                                        class="w-full sm:w-2/3 bg-gray-50 border border-gray-300 text-gray-800 text-sm rounded-md focus:ring-0 cursor-not-allowed shadow-sm"
-                                                        readonly></textarea>
-                                                @else
-                                                    <input type="text" id="{{ $id }}"
-                                                        class="w-full sm:w-2/3 h-10 px-3 bg-gray-50 border border-gray-300 text-gray-800 text-sm rounded-md focus:ring-0 cursor-not-allowed font-medium shadow-sm"
-                                                        readonly>
-                                                @endif
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- BAGIAN KANAN: DETAIL LOKASI & KLAIM --}}
-                            <div class="lg:pl-12">
-                                <h4
-                                    class="text-gray-800 font-bold border-b-2 border-indigo-500 pb-3 mb-8 uppercase text-sm tracking-widest flex items-center">
-                                    2. Detail Lokasi & Klaim
-                                </h4>
-                                <div class="space-y-5">
-                                    <div class="space-y-3">
-                                        @foreach (['regency' => 'Kabupaten', 'province' => 'Provinsi', 'office' => 'Office Location', 'contractor' => 'Kontraktor'] as $id => $label)
-                                            <div
-                                                class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 border-b border-gray-100 pb-3 last:border-0">
-                                                <label
-                                                    class="w-full sm:w-1/3 text-xs font-bold text-gray-500 uppercase">{{ $label }}</label>
-                                                <input type="text" id="{{ $id }}"
-                                                    class="w-full sm:w-2/3 h-10 px-3 bg-gray-50 border border-gray-300 text-gray-800 text-sm rounded-md focus:ring-0 cursor-not-allowed font-medium shadow-sm"
-                                                    readonly>
-                                            </div>
-                                        @endforeach
-                                    </div>
-
-                                    <div class="my-8 border-t-2 border-dashed border-gray-200 relative">
-                                        <span
-                                            class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-4 text-xs text-gray-400 font-bold uppercase tracking-wider">Input
-                                            Klaim</span>
-                                    </div>
-
-                                    <div
-                                        class="bg-yellow-50 p-6 rounded-xl border border-yellow-200 shadow-sm space-y-6">
-                                        <div>
-                                            <label class="block text-sm font-bold text-gray-800 mb-2">Jenis Klaim <span
-                                                    class="text-red-500">*</span></label>
-                                            <div class="flex space-x-6">
-                                                <label class="inline-flex items-center cursor-pointer">
-                                                    <input type="radio" name="type" value="CLAIM_IN"
-                                                        class="form-radio h-5 w-5 text-yellow-600" checked disabled>
-                                                    <span class="ml-2 text-gray-700 font-medium">Kedatangan (IN)</span>
-                                                </label>
-                                                <label class="inline-flex items-center cursor-pointer">
-                                                    <input type="radio" name="type" value="CLAIM_OUT"
-                                                        id="radio_out" class="form-radio h-5 w-5 text-yellow-600"
-                                                        disabled>
-                                                    <span class="ml-2 text-gray-700 font-medium">Kepulangan (OUT)</span>
-                                                </label>
-                                            </div>
-                                            <p id="out_warning" class="text-xs text-red-600 mt-1 hidden italic">*
-                                                Plantation tidak diperbolehkan klaim OUT.</p>
-                                        </div>
-
-                                        <div>
-                                            <label class="block text-sm font-bold text-gray-800 mb-2">Area Klaim (Asal)
-                                                <span class="text-red-500">*</span></label>
-                                            <select name="origin" id="origin"
-                                                class="block w-full h-12 px-4 border border-gray-300 bg-white rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm disabled:bg-gray-100 transition font-medium"
-                                                required disabled>
-                                                <option value="">-- Menunggu Data Pegawai --</option>
-                                                @foreach ($areas as $area)
-                                                    <option value="{{ $area }}">{{ $area }}</option>
-                                                @endforeach
-                                            </select>
-                                            <p class="text-xs text-red-600 mt-2 hidden font-bold flex items-center"
-                                                id="eligibility_alert"></p>
-                                        </div>
-
-                                        <div>
-                                            <label class="block text-sm font-bold text-gray-800 mb-2">Biaya Transport
-                                                (Otomatis)</label>
-                                            <div class="relative rounded-lg shadow-sm">
-                                                <div
-                                                    class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                                    <span class="text-gray-500 sm:text-lg font-bold">Rp</span>
-                                                </div>
-                                                <input type="text" id="amount_display"
-                                                    class="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-yellow-500 text-xl font-extrabold text-gray-900 bg-white text-right tracking-wider"
-                                                    readonly placeholder="0">
-                                                <input type="hidden" name="amount" id="amount" value="0">
-                                            </div>
-                                        </div>
-
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                            <div>
-                                                <label class="block text-sm font-bold text-gray-800 mb-2">Tgl.
-                                                    Pengajuan</label>
-                                                <input type="date" name="date_claim" id="date_claim"
-                                                    value="{{ date('Y-m-d') }}"
-                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm font-medium">
-                                            </div>
-                                            <div>
-                                                <label class="block text-sm font-bold text-gray-800 mb-2">Catatan
-                                                    (Opsional)</label>
-                                                <input type="text" name="notes"
-                                                    class="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-yellow-500 sm:text-sm"
-                                                    placeholder="...">
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- AREA TOMBOL BAWAH --}}
-                        <div
-                            class="mt-12 pt-8 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-between items-center gap-4">
-
-                            <a href="{{ route('claims.record') }}"
-                                class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-blue-500 text-sm font-bold rounded-lg text-blue-700 bg-white hover:bg-blue-50 transition tracking-wide">
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
-                                    </path>
-                                </svg>
-                                LIHAT REKAP DATA
-                            </a>
-
-                            <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto justify-end">
-                                <button type="button" id="btn-reset"
-                                    class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 border-2 border-red-600 text-sm font-bold rounded-lg text-red-700 bg-white hover:bg-red-50 transition tracking-wide">
-                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M6 18L18 6M6 6l12 12"></path>
-                                    </svg> RESET / BATAL
-                                </button>
-
-                                <button type="submit" id="btn-save"
-                                    class="w-full sm:w-auto inline-flex justify-center items-center px-8 py-3 border border-transparent text-sm font-bold rounded-lg text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-lg tracking-wide"
-                                    disabled>
-                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M5 13l4 4L19 7"></path>
-                                    </svg> SIMPAN PENGAJUAN
-                                </button>
-                            </div>
-                        </div>
+                        <button type="button" onclick="submitBatchClaim()"
+                            class="w-full sm:w-auto bg-gray-900 hover:bg-black text-white font-bold py-3.5 px-8 rounded-xl shadow-lg flex items-center justify-center gap-2 text-base sm:text-lg transition transform hover:scale-105 active:scale-95">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            PROSES KLAIM TERPILIH
+                        </button>
                     </div>
                 </div>
             </form>
-            <div class="mt-8 text-center text-sm text-gray-500">&copy; {{ date('Y') }} HR Safety Campus System -
-                PT. Pratama Nusantara Sakti</div>
         </div>
     </div>
 
-    @push('scripts')
-        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-        <script>
-            $(document).ready(function() {
-                const rates = @json($rates);
-                let currentDept = null;
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 
-                // --- 1. LOGIKA AUTOCOMPLETE / LIVE SUGGESTION ---
-                $('#search_no_id').on('keyup', function() {
-                    let query = $(this).val();
-                    if (query.length >= 2) {
-                        $.ajax({
-                            url: "{{ route('claims.suggestions') }}",
-                            type: "GET",
-                            data: {
-                                query: query
-                            },
-                            success: function(data) {
-                                $('#suggestion-list').empty().show();
-                                if (data.length > 0) {
-                                    $.each(data, function(key, emp) {
-                                        let displayText = (emp.no_id ? emp.no_id : emp
-                                            .nik) + ' - ' + emp.name;
-                                        let cleanId = emp.no_id ? emp.no_id : emp.nik;
-                                        $('#suggestion-list').append(
-                                            '<div class="suggestion-item text-sm text-gray-700" data-id="' +
-                                            cleanId + '">' + displayText + '</div>');
-                                    });
-                                } else {
-                                    $('#suggestion-list').append(
-                                        '<div class="p-2 text-sm text-gray-500 italic">Data tidak ditemukan</div>'
-                                    );
-                                }
-                            }
-                        });
-                    } else {
-                        $('#suggestion-list').hide();
-                    }
-                });
+    <script>
+        let allEmployees = [];
+        let vendorSelectInstance;
 
-                $(document).on('click', '.suggestion-item', function() {
-                    let selectedId = $(this).data('id');
-                    $('#search_no_id').val(selectedId);
-                    $('#suggestion-list').hide();
-                    searchEmployee();
-                });
+        document.addEventListener('DOMContentLoaded', function() {
+            // Inisialisasi Kalender
+            flatpickr("#date_claim", {
+                altInput: true,
+                altFormat: "d/m/Y",
+                dateFormat: "Y-m-d",
+                defaultDate: "today",
+                disableMobile: true
+            });
 
-                $(document).click(function(e) {
-                    if (!$(e.target).closest('#search_no_id, #suggestion-list').length) {
-                        $('#suggestion-list').hide();
-                    }
-                });
-
-                // --- 2. LOGIKA TOMBOL RESET ---
-                $('#btn-reset').click(function() {
-                    Swal.fire({
-                        title: 'Batalkan Pengisian?',
-                        text: "Formulir akan dikosongkan.",
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#d33',
-                        cancelButtonColor: '#3085d6',
-                        confirmButtonText: 'Ya, Reset!',
-                        cancelButtonText: 'Kembali'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            window.location.reload();
-                        }
-                    })
-                });
-
-                // --- 3. LOGIKA PENCARIAN AJAX ---
-                $('#search_no_id').keypress(function(e) {
-                    if (e.which == 13) {
-                        e.preventDefault();
-                        searchEmployee();
-                    }
-                });
-                $('#btn-search').click(function() {
-                    searchEmployee();
-                });
-
-                function searchEmployee() {
-                    let noId = $('#search_no_id').val();
-                    if (!noId) {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Oops...',
-                            text: 'Harap isi Nomor ID terlebih dahulu!'
-                        });
-                        return;
-                    }
-
-                    let btn = $('#btn-search');
-                    let originalText = btn.html();
-                    btn.html('...').prop('disabled', true);
-
-                    $.ajax({
-                        url: "{{ route('claims.check') }}",
-                        type: "POST",
-                        data: {
-                            _token: "{{ csrf_token() }}",
-                            no_id: noId
-                        },
-                        success: function(res) {
-                            if (res.status === 'found') {
-                                let emp = res.employee;
-                                let elig = res.eligibility;
-                                let rules = res.rules;
-
-                                $('#employee_db_id').val(emp.id);
-                                $('#nik').val(emp.nik);
-                                $('#name').val(emp.name);
-                                $('#gender').val(emp.gender);
-                                $('#dob').val(emp.date_of_birth);
-                                $('#join_date').val(emp.join_date);
-                                $('#address').val(emp.address);
-                                $('#district').val(emp.district);
-                                $('#status').val(emp.status_employee);
-                                $('#regency').val(emp.regency);
-                                $('#province').val(emp.province);
-                                $('#office').val(emp.office_location);
-                                $('#contractor').val(emp.contractor);
-
-                                currentDept = emp.department;
-
-                                $('input[name="type"]').prop('disabled', false);
-                                $('input[name="type"][value="CLAIM_IN"]').prop('checked', true);
-                                $('#out_warning').addClass('hidden');
-
-                                if (rules.can_claim_out === false) {
-                                    $('#radio_out').prop('disabled', true);
-                                    $('#out_warning').removeClass('hidden');
-                                }
-
-                                if (elig.eligible) {
-                                    $('#origin').prop('disabled', false).val('').find('option:first').text(
-                                        '-- Pilih Area --');
-                                    $('#btn-save').prop('disabled', false);
-                                    $('#eligibility_alert').addClass('hidden');
-
-                                    if (emp.province && emp.province !== '-') {
-                                        $("#origin option").filter(function() {
-                                            return $(this).text() === emp.province;
-                                        }).prop('selected', true).trigger('change');
-                                    }
-                                } else {
-                                    let errorMsg = elig.message ? elig.message :
-                                        'Tidak Eligible: Masa kerja baru ' + parseFloat(elig.tenure_months)
-                                        .toFixed(1) + ' Bulan';
-                                    $('#eligibility_alert').removeClass('hidden').html(
-                                        '<svg class="w-4 h-4 mr-1 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>' +
-                                        errorMsg);
-                                    $('#btn-save').prop('disabled', true);
-                                    $('#origin').prop('disabled', true).val('');
-                                    $('#amount_display').val('');
-                                    $('input[name="type"]').prop('disabled', true);
-
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Tidak Memenuhi Syarat',
-                                        text: errorMsg
-                                    });
-                                }
-                            }
-                        },
-                        error: function(xhr) {
-                            let msg = xhr.responseJSON?.message || "Data tidak ditemukan di database.";
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Gagal',
-                                text: msg
-                            });
-                            $('#name').val('');
-                        }
-                    }).always(function() {
-                        btn.html(originalText).prop('disabled', false);
-                    });
-                }
-
-                // --- 4. LOGIKA PERHITUNGAN HARGA ---
-                $('#origin, input[name="type"]').change(function() {
-                    calculatePrice();
-                });
-
-                function calculatePrice() {
-                    let selectedArea = $('#origin').val();
-                    let claimType = $('input[name="type"]:checked').val();
-
-                    if (!selectedArea || !currentDept) {
-                        $('#amount_display').val('');
-                        $('#amount').val(0);
-                        return;
-                    }
-
-                    let foundRate = rates.find(r => r.department === currentDept && r.origin === selectedArea);
-
-                    if (foundRate) {
-                        let price = (claimType === 'CLAIM_OUT') ? parseFloat(foundRate.amount_out) : parseFloat(
-                            foundRate.amount_in);
-                        $('#amount').val(price);
-                        $('#amount_display').val(new Intl.NumberFormat('id-ID', {
-                            style: 'currency',
-                            currency: 'IDR',
-                            minimumFractionDigits: 0
-                        }).format(price));
-                    } else {
-                        $('#amount_display').val('Tarif Tidak Ada');
-                        $('#amount').val(0);
-                    }
+            // Inisialisasi Tom Select
+            vendorSelectInstance = new TomSelect("#main_contractor_id", {
+                create: false,
+                sortField: {
+                    field: "text",
+                    direction: "asc"
+                },
+                // Trigger AJAX saat vendor dipilih
+                onChange: function(value) {
+                    fetchEmployees();
                 }
             });
-        </script>
-    @endpush
+        });
+
+        // 1. Ambil data dari server
+        async function fetchEmployees() {
+            const vendorCode = vendorSelectInstance.getValue(); // Ini sekarang berisi CODE, bukan ID
+            const tbody = document.getElementById('employee_table_body');
+
+            if (!vendorCode) {
+                tbody.innerHTML =
+                    '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-500 italic">Silakan pilih Kontraktor di atas terlebih dahulu.</td></tr>';
+                allEmployees = [];
+                updateCount();
+                return;
+            }
+
+            tbody.innerHTML =
+                '<tr><td colspan="7" class="px-4 py-8 text-center font-bold text-indigo-600 animate-pulse">Sedang memuat data... Mohon tunggu.</td></tr>';
+
+            try {
+                const response = await fetch('{{ route('claims.get_by_contractor') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        contractor_id: vendorCode
+                    }) // Mengirim CODE ke Controller
+                });
+
+                allEmployees = await response.json();
+                document.getElementById('selectAll').checked = false;
+                renderTable();
+            } catch (error) {
+                console.error(error);
+                tbody.innerHTML =
+                    '<tr><td colspan="7" class="px-4 py-8 text-center text-red-500 font-bold">Gagal memuat data jaringan.</td></tr>';
+            }
+        }
+
+        // 2. Render Tabel (Mengecek Harga & Kelayakan Masa Kerja yang dikirim dari Backend)
+        function renderTable() {
+            const tbody = document.getElementById('employee_table_body');
+            const claimType = document.getElementById('claim_type').value;
+
+            if (allEmployees.length === 0) {
+                tbody.innerHTML =
+                    '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-500 italic">Tidak ada data pegawai aktif di Kontraktor ini yang sesuai kriteria.</td></tr>';
+                updateCount();
+                return;
+            }
+
+            tbody.innerHTML = '';
+
+            allEmployees.forEach((emp, index) => {
+                let currentAmount = (claimType === 'CLAIM_IN') ? emp.amount_in : emp.amount_out;
+                let isBlocked = false;
+                let statusDisplay =
+                    '<span class="text-lg cursor-help drop-shadow-sm" title="Siap Diklaim">✅</span>';
+
+                if (currentAmount == 0 || currentAmount == null) {
+                    isBlocked = true;
+                    statusDisplay =
+                        '<span class="text-lg cursor-help drop-shadow-sm" title="Tarif Rp 0 / KTP Tidak Terdaftar">❌</span>';
+                }
+
+                if (claimType === 'CLAIM_OUT' && emp.is_plantation) {
+                    isBlocked = true;
+                    statusDisplay =
+                        '<span class="text-lg cursor-help drop-shadow-sm" title="Plantation Tidak Bisa OUT">❌</span>';
+                }
+
+                // Mengecek kelayakan (masa kerja, dll) yang disuplai backend
+                if (claimType === 'CLAIM_IN' && !emp.eligible) {
+                    isBlocked = true;
+                    statusDisplay =
+                        `<span class="px-2 py-1 rounded text-red-600 bg-red-100 text-[10px] font-bold shadow-sm whitespace-normal text-center block leading-tight max-w-[120px] mx-auto">${emp.eligibility_message}</span>`;
+                }
+
+                let formattedPrice = new Intl.NumberFormat('id-ID', {
+                    style: 'currency',
+                    currency: 'IDR',
+                    minimumFractionDigits: 0
+                }).format(currentAmount);
+
+                let tr = document.createElement('tr');
+                tr.className = `hover:bg-gray-50 transition-colors ${isBlocked ? 'opacity-50 bg-gray-100' : ''}`;
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 text-center border-r border-gray-100">
+                        <input type="checkbox" class="emp-checkbox w-5 h-5 rounded border-gray-400 text-green-600 focus:ring-green-500 cursor-pointer" 
+                            value="${index}" ${isBlocked ? 'disabled' : ''} onchange="updateCount()">
+                    </td>
+                    <td class="px-4 py-3 border-r border-gray-100">
+                        <div class="font-mono font-bold text-gray-800">${emp.no_id}</div>
+                        <div class="text-xs text-gray-500">${emp.nik}</div>
+                    </td>
+                    <td class="px-4 py-3 border-r border-gray-100 font-bold text-gray-900 uppercase tracking-wide">${emp.name}</td>
+                    <td class="px-4 py-3 border-r border-gray-100 text-xs">
+                        <span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">${emp.department}</span><br>
+                        <span class="text-gray-600 mt-1 inline-block">${emp.position} - ${emp.office_location}</span>
+                    </td>
+                    <td class="px-4 py-3 border-r border-gray-100 font-bold text-gray-800 bg-yellow-50/30">${emp.province}</td>
+                    <td class="px-4 py-3 border-r border-gray-100 text-right font-mono font-bold text-green-700 bg-yellow-50/30">${formattedPrice}</td>
+                    <td class="px-4 py-3 text-center align-middle">
+                        ${statusDisplay}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('selectAll').checked = false;
+            updateCount();
+        }
+
+        // 3. Logika Centang Checkbox
+        function toggleAll(source) {
+            const checkboxes = document.querySelectorAll('.emp-checkbox:not(:disabled)');
+            checkboxes.forEach(cb => cb.checked = source.checked);
+            updateCount();
+        }
+
+        function updateCount() {
+            const checked = document.querySelectorAll('.emp-checkbox:checked').length;
+            document.getElementById('count-badge').innerText = checked;
+
+            const enabledBoxes = document.querySelectorAll('.emp-checkbox:not(:disabled)').length;
+            if (enabledBoxes > 0 && checked === enabledBoxes) {
+                document.getElementById('selectAll').checked = true;
+            } else {
+                document.getElementById('selectAll').checked = false;
+            }
+        }
+
+        // 4. Submit Data
+        function submitBatchClaim() {
+            const checkedBoxes = document.querySelectorAll('.emp-checkbox:checked');
+            const claimType = document.getElementById('claim_type').value;
+
+            if (checkedBoxes.length === 0) {
+                Swal.fire('Data Kosong', 'Silakan centang minimal 1 pegawai untuk diproses!', 'warning');
+                return;
+            }
+
+            let finalData = [];
+            checkedBoxes.forEach(cb => {
+                let empIndex = cb.value;
+                let emp = allEmployees[empIndex];
+                let amt = (claimType === 'CLAIM_IN') ? emp.amount_in : emp.amount_out;
+
+                finalData.push({
+                    id: emp.id,
+                    amount: amt
+                });
+            });
+
+            document.getElementById('participants_json').value = JSON.stringify(finalData);
+
+            Swal.fire({
+                title: `Proses Klaim ${checkedBoxes.length} Orang?`,
+                text: "Pastikan data sudah benar. Klaim yang berhasil akan masuk ke halaman rekap.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#1f2937',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Ya, Simpan!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('claimForm').submit();
+                }
+            });
+        }
+    </script>
 </x-app-layout>
