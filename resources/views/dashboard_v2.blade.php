@@ -27,7 +27,46 @@
             @page {
                 size: landscape;
                 /* Otomatis mengatur posisi kertas jadi memanjang */
-                margin: 10mm;
+                margin: 8mm;
+            }
+
+            /* Paksa grid tetap multi-kolom saat print (sebelumnya jatuh ke 1 kolom
+               karena breakpoint responsive tidak selalu kebaca benar oleh print engine,
+               itu yang bikin halamannya jadi panjang/3 halaman) */
+            .print-grid-4 {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 8px !important;
+            }
+
+            .print-grid-2 {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 8px !important;
+            }
+
+            /* Perkecil keseluruhan halaman supaya konten yang biasanya 2-3 halaman
+               bisa muat dalam 1 halaman cetak (zoom didukung baik di Chrome). */
+            body {
+                zoom: 65%;
+            }
+
+            .py-6,
+            .sm\:py-12 {
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+            }
+
+            .space-y-6>*+* {
+                margin-top: 10px !important;
+            }
+
+            .p-6 {
+                padding: 10px !important;
+            }
+
+            .mt-6 {
+                margin-top: 10px !important;
             }
         }
     </style>
@@ -92,7 +131,7 @@
             {{-- ==========================================
                  FASE 1: ROW KARTU RINGKASAN ATAS
                  ========================================== --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print-grid-4">
 
                 {{-- KARTU 1: TOTAL TK --}}
                 <div
@@ -168,7 +207,7 @@
             {{-- ==========================================
                  FASE 2: GRAFIK DONAT DEPARTEMEN
                  ========================================== --}}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 print-grid-2">
 
                 {{-- GRAFIK PLANTATION (TETAP SAMA) --}}
                 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden lg:col-span-1">

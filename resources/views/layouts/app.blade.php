@@ -53,6 +53,55 @@
             {{ $slot }}
         </main>
     </div>
+    {{-- ============================================================
+         NOTIFIKASI GLOBAL (sukses/error/validasi)
+         Menampilkan pesan dari session('success'), session('error'),
+         dan $errors->any() yang sebelumnya tidak pernah ditampilkan
+         ke user di manapun (form cuma terlihat "diam"/reset).
+    ============================================================ --}}
+    @if (session('success'))
+        <script>
+            window.addEventListener('DOMContentLoaded', () => {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: @json(session('success')),
+                    confirmButtonColor: '#4f46e5',
+                });
+            });
+        </script>
+    @endif
+
+    @if (session('error'))
+        <script>
+            window.addEventListener('DOMContentLoaded', () => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal',
+                    text: @json(session('error')),
+                    confirmButtonColor: '#dc2626',
+                });
+            });
+        </script>
+    @endif
+
+    @if ($errors->any())
+        <script>
+            window.addEventListener('DOMContentLoaded', () => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Periksa kembali isian Anda',
+                    html: `<ul style="text-align:left; margin:0; padding-left:1.2rem;">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>`,
+                    confirmButtonColor: '#dc2626',
+                });
+            });
+        </script>
+    @endif
+
     @stack('scripts')
 </body>
 

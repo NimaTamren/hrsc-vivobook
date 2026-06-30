@@ -7,7 +7,6 @@ use App\Http\Controllers\IndoRegionController;
 use App\Http\Controllers\PermitController;
 use App\Http\Controllers\ClaimController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\ApprovalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -75,13 +74,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/rates/delete/{id}', [\App\Http\Controllers\TransportRateController::class, 'destroy'])->name('rates.delete_route');
     Route::get('/rates/document/{id}', [\App\Http\Controllers\TransportRateController::class, 'viewDocument'])->name('rates.document');
 
-    // 6. User Management & Approval (Hanya Admin)
+    // 6. User Management (Hanya Admin)
     Route::middleware('can:admin-only')->group(function () {
         Route::resource('users', \App\Http\Controllers\UserController::class);
-
-        // Route Baru untuk Approval
-        Route::get('/approvals', [\App\Http\Controllers\ApprovalController::class, 'index'])->name('approvals.index');
-        Route::post('/approvals/process', [\App\Http\Controllers\ApprovalController::class, 'process'])->name('approvals.process');
     });
 });
 
