@@ -1,19 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0">
-            <h2 class="font-semibold text-lg sm:text-xl text-gray-800 leading-tight">
-                {{ __('Riwayat Data Pegawai') }}
-            </h2>
-            <a href="{{ route('employees.index') }}"
-                class="w-full sm:w-auto bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded shadow flex items-center justify-center gap-2 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Kembali
-            </a>
-        </div>
+        <h2 class="font-semibold text-lg sm:text-xl text-gray-800 leading-tight">
+            {{ __('Riwayat Data Pegawai') }}
+        </h2>
     </x-slot>
 
     <div class="py-6 sm:py-12">
