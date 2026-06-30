@@ -10,6 +10,20 @@ class TransportRateSeeder extends Seeder
 {
     public function run(): void
     {
+        // 0. Pastikan ada Rate Period yang aktif untuk menampung rate-rate ini.
+        //    Kalau belum ada (mis. database baru/fresh migrate), buatkan satu period default.
+        $activePeriodId = DB::table('rate_periods')->where('is_active', true)->value('id');
+
+        if (!$activePeriodId) {
+            $activePeriodId = DB::table('rate_periods')->insertGetId([
+                'name' => 'Tarif Awal (Default)',
+                'start_date' => now(),
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         // 1. Matikan pengecekan relasi (foreign key) sementara
         \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
 
@@ -47,6 +61,7 @@ class TransportRateSeeder extends Seeder
 
         foreach ($harvestingData as $data) {
             $rates[] = [
+                'period_id' => $activePeriodId,
                 'department' => 'Harvesting',
                 'origin' => $data[0],
                 'amount_in' => $data[1],
@@ -81,6 +96,7 @@ class TransportRateSeeder extends Seeder
 
         foreach ($plantationData as $data) {
             $rates[] = [
+                'period_id' => $activePeriodId,
                 'department' => 'Plantation',
                 'origin' => $data[0],
                 'amount_in' => $data[1],
