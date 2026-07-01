@@ -200,15 +200,16 @@ class EmployeeController extends Controller
         }
         unset($data['photo']);
 
-        // MENGUBAH LOGIKA STATUS (Tidak lagi otomatis Pending)
+        // Pendaftaran baru SELALU mulai dari Pending, meskipun datanya sudah lengkap.
+        // Status "Aktif" hanya bisa didapat lewat approval manual admin (halaman Approval).
         $employee = new Employee($data);
         $isComplete = $employee->isComplete();
-
-        // Jika data lengkap (fingerprint ada), langsung AKTIF. Jika kosong, PENDING.
-        $employee->status = $isComplete ? 'Aktif' : 'Pending';
+        $employee->status = 'Pending';
         $employee->save();
 
-        $detailStatus = $isComplete ? 'Aktif (Data Lengkap)' : 'Pending (Data/Fingerprint Belum Lengkap)';
+        $detailStatus = $isComplete
+            ? 'Pending (Data Lengkap, Menunggu Approval Admin)'
+            : 'Pending (Data/Fingerprint Belum Lengkap)';
 
         EmployeeHistory::create([
             'employee_id' => $employee->id,
@@ -354,9 +355,15 @@ class EmployeeController extends Controller
         $employee->fill($data);
         $isComplete = $employee->isComplete();
 
-        // MENGHAPUS LOGIKA "HARUS LEWAT APPROVAL ADMIN"
-        // Sekarang, otomatis Aktif jika lengkap. Jika tidak lengkap, turun lagi jadi Pending.
-        $employee->status = $isComplete ? 'Aktif' : 'Pending';
+        // Status "Aktif" hanya boleh didapat lewat approval manual admin (halaman Approval),
+        // BUKAN otomatis saat data jadi lengkap. Kalau data jadi tidak lengkap lagi,
+        // tetap diturunkan ke Pending sebagai pengaman.
+        if (!$isComplete) {
+            $employee->status = 'Pending';
+        } elseif ($employee->status !== 'Aktif') {
+            $employee->status = 'Pending'; // lengkap, tapi belum pernah di-approve admin
+        }
+        // Kalau sudah Aktif dan datanya tetap lengkap, status Aktif dipertahankan apa adanya.
 
         $monitoredFields = [
             'department' => 'Departemen',

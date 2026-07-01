@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IndoRegionController;
@@ -74,9 +75,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/rates/delete/{id}', [\App\Http\Controllers\TransportRateController::class, 'destroy'])->name('rates.delete_route');
     Route::get('/rates/document/{id}', [\App\Http\Controllers\TransportRateController::class, 'viewDocument'])->name('rates.document');
 
-    // 6. User Management (Hanya Admin)
+    // 6. User Management & Approval (Hanya Admin)
     Route::middleware('can:admin-only')->group(function () {
         Route::resource('users', \App\Http\Controllers\UserController::class);
+
+        Route::get('/approvals', [ApprovalController::class, 'index'])->name('approvals.index');
+        Route::post('/approvals/process', [ApprovalController::class, 'process'])->name('approvals.process');
     });
 });
 
