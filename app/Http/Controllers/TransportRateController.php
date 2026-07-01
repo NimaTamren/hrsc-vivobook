@@ -106,21 +106,16 @@ class TransportRateController extends Controller
             return redirect()->route('rates.index');
         }
 
-        // AMBIL PERIODE SEBELUMNYA (PREVIOUS) UNTUK KOMPARASI
-        // Logic: Cari periode yang ID-nya lebih kecil dari periode ini, ambil yang paling terakhir dibuat
-        $prevPeriod = RatePeriod::with('rates')
-            ->where('id', '<', $period->id)
-            ->orderBy('id', 'desc')
-            ->first();
+        // PERBAIKAN: Bandingkan arsip ini dengan PERIODE AKTIF (bukan arsip sebelumnya).
+        // Highlight kuning = baris yang BERBEDA antara arsip ini vs harga berlaku saat ini.
+        $activePeriod = RatePeriod::with('rates')->where('is_active', true)->first();
 
-        // Siapkan Array Komparasi supaya mudah dicek di View
-        // Format: ['Harvesting' => ['Aceh' => ['in' => 500, 'out' => 500]]]
         $comparisonData = [];
-        if ($prevPeriod) {
-            foreach ($prevPeriod->rates as $r) {
+        if ($activePeriod) {
+            foreach ($activePeriod->rates as $r) {
                 $comparisonData[$r->department][$r->origin] = [
-                    'in' => $r->amount_in,
-                    'out' => $r->amount_out
+                    'in'  => $r->amount_in,
+                    'out' => $r->amount_out,
                 ];
             }
         }

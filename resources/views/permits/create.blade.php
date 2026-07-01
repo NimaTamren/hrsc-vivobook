@@ -344,7 +344,7 @@
                     <td class="px-4 py-3 border-b text-gray-600 text-xs cursor-pointer" onclick="toggleRowSelect(${emp.id})">${emp.department || '-'}</td>
                     
                     <td class="px-2 py-2 border-b">
-                        <select onclick="event.stopPropagation()" onchange="updateEmpField(${emp.id}, 'destination', this.value)" class="w-full min-w-[130px] text-xs border-gray-300 rounded bg-yellow-50 focus:ring-indigo-500">
+                        <select data-empid="${emp.id}" onclick="event.stopPropagation()" class="w-full min-w-[130px] text-xs border-gray-300 rounded bg-yellow-50 focus:ring-indigo-500">
                             ${optionsHtml}
                         </select>
                     </td>
@@ -353,6 +353,23 @@
                     </td>
                 `;
                 tbody.appendChild(tr);
+            });
+
+            // Inisialisasi Tom Select pada semua dropdown Tujuan yang baru dirender
+            // supaya user bisa ketik untuk filter (search-as-you-type)
+            tbody.querySelectorAll('select').forEach(selectEl => {
+                // Hindari inisialisasi ganda jika sudah ada instance Tom Select
+                if (selectEl.tomselect) return;
+                new TomSelect(selectEl, {
+                    maxOptions: 500,
+                    placeholder: '-- Pilih Tujuan --',
+                    onChange: function(value) {
+                        // Sinkronisasi nilai ke data internal (updateEmpField) karena
+                        // Tom Select meng-hide elemen <select> asli & pakai elemen baru
+                        const empId = parseInt(selectEl.getAttribute('data-empid'));
+                        if (empId) updateEmpField(empId, 'destination', value);
+                    }
+                });
             });
 
             document.getElementById('check_all').checked = allCheckedOnThisPage && pageData.length > 0;
